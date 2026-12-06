@@ -31,7 +31,7 @@ export { CompilerBlobGateway } from '../../worker/src/index'
  * substituted in place, padded with trailing spaces to a fixed width (see desktop/scripts/build-server-kit.mjs).
  * Every string binding is therefore right-trimmed before the Worker or a Durable Object sees it.
  */
-export function cleanEnv<E extends object>(env: E): E {
+function cleanEnv<E extends object>(env: E): E {
   const out: Record<string, unknown> = {}
   for (const k of Object.keys(env)) {
     const v = (env as Record<string, unknown>)[k]
@@ -72,13 +72,15 @@ type LocalEnv = Env & {
   LOCAL_SESSION_TOKEN?: string
 }
 
-export const LOCAL_COOKIE = 'cl_local'
-export const LOCAL_HEADER = 'x-cloudleaf-local'
-export const BOOTSTRAP_PREFIX = '/__cl_bootstrap/'
+// NOTE: workerd treats every named export of this entry module as a handler/Durable Object class, so
+// helper constants/functions here must NOT be exported (an exported string broke startup).
+const LOCAL_COOKIE = 'cl_local'
+const LOCAL_HEADER = 'x-cloudleaf-local'
+const BOOTSTRAP_PREFIX = '/__cl_bootstrap/'
 
 /** `ctx.container` stand-in: the "container" is the desktop app's compile gateway (always on; it
  *  starts/stops the real backend itself). */
-export function gatewayContainer(base: string, token: string): ContainerLike {
+function gatewayContainer(base: string, token: string): ContainerLike {
   return {
     running: true,
     start() {},
@@ -125,7 +127,7 @@ function hostAllowed(host: string | null, env: LocalEnv, path: string): boolean 
 }
 
 /** Constant-time string equality (length is not secret: the token has a fixed length). */
-export function safeEqual(a: string, b: string): boolean {
+function safeEqual(a: string, b: string): boolean {
   const x = new TextEncoder().encode(a)
   const y = new TextEncoder().encode(b)
   let diff = x.length ^ y.length
@@ -145,7 +147,7 @@ function cookieValue(req: Request, name: string): string | null {
 
 /** True when the request carries the app's per-launch secret (header or cookie). Fails closed when the
  *  server was started without one. */
-export function peerAuthenticated(req: Request, env: LocalEnv): boolean {
+function peerAuthenticated(req: Request, env: LocalEnv): boolean {
   const token = env.LOCAL_SESSION_TOKEN ?? ''
   if (token.length < 32) return false
   const header = req.headers.get(LOCAL_HEADER)
@@ -156,7 +158,7 @@ export function peerAuthenticated(req: Request, env: LocalEnv): boolean {
 
 /** `/__cl_bootstrap/<token>/<rest>?<query>` → sets the HttpOnly session cookie and redirects to `/<rest>?<query>`
  *  (same origin only). Path-based so the start page can append `/project` to the URL it is given. */
-export function bootstrap(req: Request, env: LocalEnv): Response {
+function bootstrap(req: Request, env: LocalEnv): Response {
   const url = new URL(req.url)
   const after = url.pathname.slice(BOOTSTRAP_PREFIX.length)
   const slash = after.indexOf('/')
