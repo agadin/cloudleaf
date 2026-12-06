@@ -42,11 +42,9 @@ Production `dependencies` of `package.json` and their dependencies, from `node_m
 
 The Overleaf frontend (AGPL-3.0, Overleaf / Overleaf Extended CE contributors; changes in `frontend/PATCHES.md`) bundles the packages below: every package imported by the bundled sources, their runtime dependencies, and the libraries copied into `dist/js/libs`. Overleaf's own workspace libraries (@overleaf/o-error, @overleaf/ranges-tracker, @overleaf/settings, @overleaf/validation-tools, overleaf-editor-core) are Overleaf code under the repository's AGPL-3.0 and not listed (`overleaf-editor-core`'s package.json says "Proprietary", but it is published in the AGPL-3.0 overleaf/overleaf repository). Notable: CodeMirror 6 (MIT), PDF.js (`pdfjs-dist`, Apache-2.0), MathJax (Apache-2.0), React (MIT), Bootstrap (MIT), KaTeX (MIT). Each minified chunk also keeps the original licence comments in `*.js.LICENSE.txt` next to it.
 
-Optional dependencies not installed on this platform (not bundled): @napi-rs/canvas-android-arm64, @napi-rs/canvas-darwin-x64, @napi-rs/canvas-linux-arm-gnueabihf, @napi-rs/canvas-linux-arm64-gnu, @napi-rs/canvas-linux-arm64-musl, @napi-rs/canvas-linux-riscv64-gnu, @napi-rs/canvas-linux-x64-gnu, @napi-rs/canvas-linux-x64-musl, @napi-rs/canvas-win32-arm64-msvc, @napi-rs/canvas-win32-x64-msvc.
-
 ### npm
 
-286 packages — MIT 237, BSD-3-Clause 19, Apache-2.0 17, ISC 8, BSD-2-Clause 2, MPL-2.0 OR Apache-2.0 1, BlueOak-1.0.0 1, 0BSD 1
+285 packages — MIT 236, BSD-3-Clause 19, Apache-2.0 17, ISC 8, BSD-2-Clause 2, MPL-2.0 OR Apache-2.0 1, BlueOak-1.0.0 1, 0BSD 1
 
 <details><summary>Full list</summary>
 
@@ -84,7 +82,6 @@ Optional dependencies not installed on this platform (not bundled): @napi-rs/can
 | [@marijn/find-cluster-break](https://github.com/marijnh/find-cluster-break) | 1.0.2 | MIT |
 | [@mongodb-js/saslprep](https://github.com/mongodb-js/devtools-shared) | 1.4.8 | MIT |
 | [@napi-rs/canvas](https://github.com/Brooooooklyn/canvas) | 0.1.98 | MIT |
-| [@napi-rs/canvas-darwin-arm64](https://github.com/Brooooooklyn/canvas) | 0.1.98 | MIT |
 | [@phosphor-icons/react](https://github.com/phosphor-icons/react) | 2.1.7 | MIT |
 | [@phosphor-icons/webcomponents](https://github.com/phosphor-icons/webcomponents) | 2.1.5 | MIT |
 | [@popperjs/core](https://github.com/popperjs/popper-core) | 2.11.8 | MIT |

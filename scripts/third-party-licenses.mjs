@@ -125,12 +125,18 @@ function npmClosure(roots, base, stop = base) {
     const [name, from] = queue.shift()
     const link = resolvePkg(name, from, stop)
     if (!link) {
-      missing.add(name)
+      // not installed here = an optional platform-specific build for another OS/CPU (see os/cpu skip below)
       continue
     }
     const dir = fs.realpathSync(link)
     if (seen.has(dir)) continue
     const pj = readJson(path.join(dir, 'package.json')) ?? {}
+    // platform-specific native builds (package.json `os`/`cpu`) differ per machine: skip them so the
+    // output is the same on macOS and Linux CI (they share the licence of their parent package)
+    if (pj.os || pj.cpu) {
+      seen.set(dir, null)
+      continue
+    }
     if (!dir.split(path.sep).includes('node_modules')) {
       // a workspace package = Overleaf's own code in frontend/libraries (AGPL-3.0 via the repository
       // LICENSE, whatever its package.json says): not third-party, but follow its dependencies
