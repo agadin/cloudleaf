@@ -1,0 +1,11 @@
+\documentclass{article}
+\usepackage{minted}
+\begin{document}
+\section{Shell escape}
+\immediate\write18{echo shell-escape-works-$(id -un) > shell-escape-probe.txt}
+\IfFileExists{shell-escape-probe.txt}{Probe: \input{shell-escape-probe.txt}}{Probe missing}
+\begin{minted}{python}
+def fib(n):
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+\end{minted}
+\end{document}

@@ -1,0 +1,241 @@
+// Cloudleaf orange accent theme.
+//
+// Overleaf's accent is its "green" palette, used through CSS custom properties almost everywhere
+// (`--green-NN`, `--bg-accent-0N`, `--link-web*`, component tokens). We re-point that palette to an
+// orange ramp once, here, for light and dark themes, and fix the few places where white text sits on
+// the accent fill (#F38020 + white = 2.65:1, fails AA) by switching them to a dark on-accent colour.
+//
+// Contrast (WCAG 2.1):
+//   #F38020 bg / #1F1300 text 6.88   (primary buttons, toggles, active toolbar buttons)
+//   #E0700F bg / #1F1300 text 5.64   (hover)          #D06309 / #1F1300 4.75 (active)
+//   #B54A06 text on #FFF 5.32, on --green-10 4.91     (links, accent text in light theme)
+//   #843604 text on --green-10 7.72                   (selected rows/items, light theme)
+//   --green-10 text on #843604 7.72                   (selected rows/items, dark theme)
+//   #FBB57A text on #1B222C 9.14                      (links, dark theme)
+//   #D9650B vs #FFF 3.61                              (non-text: checkbox fill, focus ring, light)
+
+$cl-orange: #f38020;
+$cl-orange-hover: #e0700f;
+$cl-orange-active: #d06309;
+$cl-on-accent: #1f1300;
+
+// `:root:root` (specificity 0,2,0): some lazily loaded chunk stylesheets (compile-time-paywall-modal,
+// billing-period-toggle) re-emit foundations/colors' `:root` palette after main-style; this still wins.
+:root:root {
+  --cl-orange: #{$cl-orange};
+  --cl-orange-hover: #{$cl-orange-hover};
+  --cl-orange-active: #{$cl-orange-active};
+  --cl-on-accent: #{$cl-on-accent};
+  --cl-accent-text: #b54a06;
+  --cl-accent-strong: #d9650b; // non-text fills that carry white glyphs (checkbox), focus ring
+  --cl-focus-ring: #d9650b;
+
+  // Overleaf's accent palette, re-pointed to orange (names kept so every upstream rule follows)
+  --green-10: #fff4ea;
+  --green-15: #ffe8d4;
+  --green-20: #ffd3ad;
+  --green-30: #fbb57a;
+  --green-40: #f79a45;
+  --green-50: #{$cl-orange};
+  --green-60: #b54a06;
+  --green-65: #9c4005;
+  --green-70: #843604;
+  --green-bright: #{$cl-orange};
+  --green-bright-tint-50: #f9c08f;
+
+  --bg-accent-01: var(--green-50);
+  --bg-accent-02: #{$cl-orange-hover};
+  --bg-accent-03: var(--green-10);
+  --link-web: var(--green-60);
+  --link-web-hover: var(--green-70);
+  --link-web-visited: var(--green-60);
+  --link-web-dark: var(--green-30);
+  --link-web-hover-dark: var(--green-20);
+  --link-web-visited-dark: var(--green-30);
+
+  // "positive" (success) keeps a real green so it still reads as success
+  --content-positive: #1a7f37;
+  --content-positive-dark: #4cc38a;
+
+  // Bootstrap focus ring
+  --bs-focus-ring-color: rgb(217 101 11 / 55%);
+}
+
+[data-theme='default'] {
+  --cl-accent-text: #fbb57a;
+  --cl-accent-strong: #f79a45;
+  --cl-focus-ring: #fbb57a;
+}
+
+// ----- Buttons (primary = orange fill, dark text) ---------------------------------------------
+// components/button.scss sets these on `:root .btn` / `:root [data-theme='default'] .btn`
+:root .btn,
+:root [data-theme='default'] .btn,
+:root [data-theme='light'] .btn {
+  --btn-primary-color: var(--cl-on-accent);
+  --btn-primary-background: var(--cl-orange);
+  --btn-primary-hover-background: var(--cl-orange-hover);
+  --btn-primary-hover-border: var(--cl-orange-hover);
+}
+
+:root,
+[data-theme='default'],
+[data-theme='light'] {
+
+  // editor toolbar active buttons (e.g. Code / Visual), navbar primary items, labs badge
+  --toolbar-btn-active-color: var(--cl-on-accent);
+  --toolbar-btn-active-bg-color: var(--cl-orange);
+  --navbar-primary-color: var(--cl-on-accent);
+  --navbar-subdued-hover-color: var(--cl-accent-text);
+  --navbar-link-hover-color: var(--cl-on-accent);
+}
+
+.btn-primary {
+  --bs-btn-color: var(--cl-on-accent);
+  --bs-btn-hover-color: var(--cl-on-accent);
+  --bs-btn-active-color: var(--cl-on-accent);
+  --bs-btn-active-bg: var(--cl-orange-active);
+  --bs-btn-active-border-color: var(--cl-orange-active);
+  --bs-btn-disabled-color: var(--cl-on-accent);
+
+  &:active,
+  &.active {
+    color: var(--cl-on-accent);
+    background-color: var(--cl-orange-active);
+    border-color: var(--cl-orange-active);
+  }
+}
+
+// the Recompile split button: keep the caret/divider readable on orange
+.compile-button-group {
+  .btn-primary,
+  .btn-primary .material-symbols,
+  .dropdown-toggle {
+    color: var(--cl-on-accent);
+  }
+
+  .dropdown-toggle {
+    border-left-color: rgb(31 19 0 / 25%);
+  }
+}
+
+.labs-badge {
+  color: var(--cl-on-accent);
+}
+
+// toggle switches (Code / Visual, PDF viewer switch, ...)
+.toggle-switch-input:checked + .toggle-switch-label {
+  color: var(--cl-on-accent);
+  background-color: var(--cl-orange);
+}
+
+// old dashboard sidebar hover (white on accent)
+ul.project-list-filters .tag-menu button.tag-action:hover {
+  color: var(--cl-on-accent);
+}
+
+// ----- Form controls ---------------------------------------------------------------------------
+:root,
+[data-theme='light'] {
+  --checkbox-checked-bg: var(--cl-accent-strong);
+  --checkbox-checked-border-color: var(--cl-accent-strong);
+  --checkbox-hover-checked-bg: var(--green-60);
+  --checkbox-hover-checked-border-color: var(--green-60);
+}
+
+.form-check-input:checked {
+  background-color: var(--checkbox-checked-bg, var(--cl-accent-strong));
+  border-color: var(--checkbox-checked-border-color, var(--cl-accent-strong));
+}
+
+.form-switch .form-check-input:checked,
+input[type='radio'].form-check-input:checked {
+  background-color: var(--cl-accent-strong);
+  border-color: var(--cl-accent-strong);
+}
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'],
+progress {
+  accent-color: var(--cl-accent-strong);
+}
+
+// ----- Focus rings -----------------------------------------------------------------------------
+.btn:focus-visible,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus-visible,
+.dropdown-item:focus-visible,
+.nav-link:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--cl-focus-ring);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--cl-focus-ring);
+}
+
+.btn-close {
+  --bs-btn-close-focus-shadow: 0 0 0 2px var(--cl-focus-ring);
+
+  &:focus,
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--cl-focus-ring);
+  }
+}
+
+.nav-tabs .nav-link:focus-visible,
+.dropdown-menu .dropdown-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--cl-focus-ring);
+}
+
+a:focus-visible,
+[role='button']:focus-visible,
+[role='treeitem']:focus-visible,
+[role='menuitem']:focus-visible {
+  outline: 2px solid var(--cl-focus-ring);
+  outline-offset: 1px;
+}
+
+// ----- Selection highlight in CodeMirror (subtle orange tint) ----------------------------------
+.cm-editor .cm-selectionMatch {
+  background-color: rgb(243 128 32 / 18%);
+}
+
+// ----- Review panel: accent bits -------------------------------------------------------------
+.review-panel-entry-highlighted,
+.review-panel-entry.review-panel-entry-focused {
+  border-color: var(--cl-orange);
+}
+
+// ----- Logos -------------------------------------------------------------------------------------
+// editor top-left home button, old editor header, editor/dashboard loading screens
+:root,
+[data-theme='default'],
+[data-theme='light'] {
+  --redesign-toolbar-logo-url: url('../../../public/img/cloudleaf/mark.svg');
+  --editor-header-logo-background: url('../../../public/img/cloudleaf/mark.svg');
+}
+
+:root,
+:root [data-theme='default'],
+:root .loading-screen-init-system,
+:root .loading-screen-init-light,
+:root .loading-screen-init-dark {
+  --loading-screen-ol-logo-empty-url: url('../../../public/img/cloudleaf/mark-grey.svg');
+  --loading-screen-ol-logo-full-url: url('../../../public/img/cloudleaf/mark.svg');
+}
+
+@media (prefers-color-scheme: dark) {
+  :root .loading-screen-init-system {
+    --loading-screen-ol-logo-empty-url: url('../../../public/img/cloudleaf/mark-grey.svg');
+    --loading-screen-ol-logo-full-url: url('../../../public/img/cloudleaf/mark.svg');
+  }
+}
+
+// the home button's logo is a wide cloud: give it a little more room
+.ide-redesign-toolbar .ide-redesign-toolbar-home-button .toolbar-ol-logo {
+  width: 26px;
+}

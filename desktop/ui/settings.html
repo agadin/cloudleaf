@@ -1,0 +1,82 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Cloudleaf Settings</title><link rel="stylesheet" href="app.css"></head>
+<body><main>
+  <div class="row"><img src="icon.png" width="40" height="40" alt=""><div class="grow"><h1>Cloudleaf</h1><div id="summary" class="muted"></div></div>
+    <button id="back" hidden>← Back</button><button id="syncnow" class="primary">Sync Now</button><button id="pause">Pause</button></div>
+
+  <div id="wizard" class="card" hidden>
+    <h1 style="font-size:17px">Where should Cloudleaf keep your projects in sync?</h1>
+    <p class="muted">Your projects always live on this Mac (the local Cloudleaf). Choose any number of places to keep them in sync with — you can change this later, also per project.</p>
+    <div class="row"><label><input type="checkbox" id="wzCloud"> <b>Your Cloudleaf server</b> — the website you deployed (or were invited to); one-time sign-in</label></div>
+    <div class="row" id="wzCloudRow" hidden><label class="grow">Server address <input type="url" id="wzCloudUrl" placeholder="https://cloudleaf.example.com" autocomplete="url"></label></div>
+    <div class="row"><label><input type="checkbox" id="wzFolder"> <b>A folder</b> — plain files, e.g. in Google Drive, OneDrive, Dropbox or iCloud Drive</label></div>
+    <div class="row" id="wzFolderRow" hidden><select id="wzPreset" class="grow"></select><button id="wzBrowse">Other…</button></div>
+    <div class="row"><span class="muted grow">Neither checked = <b>only on this Mac</b> (no account needed). GitHub: use the GitHub button inside a project (pushes from this Mac).</span>
+      <button id="wzDone" class="primary">Continue</button></div>
+  </div>
+
+  <h2>Local server</h2>
+  <div class="card">
+    <div class="row"><span id="srvdot" class="dot"></span><span id="srvline" class="grow"></span>
+      <button id="openeditor">Open Editor</button><button id="restart">Restart</button><button id="log">Log</button></div>
+    <div id="srvmsg" class="muted"></div>
+  </div>
+
+  <h2>Compiler</h2>
+  <div class="card">
+    <div class="row"><label><input type="radio" name="engine" value="auto"> Auto</label>
+      <label><input type="radio" name="engine" value="native"> TeX Live 2025 on this Mac</label>
+      <label><input type="radio" name="engine" value="docker"> Docker</label>
+      <label><input type="radio" name="engine" value="cloud"> Cloudleaf Cloud</label></div>
+    <div id="engineInfo" class="muted"></div>
+    <div class="row"><span id="tlLine" class="grow"></span><button id="tlInstall" class="primary">Install TeX Live 2025</button></div>
+    <div id="tlProgress" class="muted"></div>
+    <div id="msf" hidden>
+      <div class="row"><b class="grow">Microsoft core fonts (optional)</b></div>
+      <div class="muted" id="msfText">TeX Live comes with free metric-compatible fonts (Liberation): Arial, Times New Roman and Courier New are replaced by look-alikes with identical spacing. For the original Microsoft fonts (Arial, Times New Roman, Courier New, Georgia, Verdana, Comic Sans MS, Trebuchet MS, Webdings, Andale Mono, Impact), Cloudleaf can download Microsoft's free “core fonts for the web” installers (≈ 4 MB). Their licence allows personal use but not redistribution.</div>
+      <div class="row" id="msfAcceptRow"><label class="grow"><input type="checkbox" id="msfAccept"> I accept the <a href="#" id="msfEula">Microsoft core fonts EULA</a></label><button id="msfInstall" class="primary">Install</button></div>
+      <div class="row" id="msfLegacyRow" hidden><span class="grow bad">An earlier Cloudleaf installed these fonts without asking. Keep them (you accept the EULA) or remove them.</span><button id="msfKeep">Keep (I accept)</button></div>
+      <div class="row"><span class="grow muted" id="msfStatus"></span><button id="msfRemove">Remove</button></div>
+    </div>
+  </div>
+
+  <h2>Cloud sync</h2>
+  <div class="card">
+    <div class="row"><span id="clouddot" class="dot"></span><span id="cloudline" class="grow"></span>
+      <button id="signin">Sign In…</button><button id="signout">Sign Out</button></div>
+    <div class="row"><label class="grow">Cloudleaf URL <input type="url" id="cloudUrl" placeholder="https://cloudleaf.example.com"></label></div>
+    <div class="row"><label class="grow">Owner email (the local server signs in as this account) <input type="email" id="ownerEmail"></label></div>
+    <div class="row"><label><input type="checkbox" id="cloudSync"> Sync all projects with the cloud</label>
+      <span class="grow"></span><button id="savecloud">Save</button></div>
+    <div class="muted">Your login (Cloudflare Access or Cloudleaf password session) is stored in the macOS Keychain (“Cloudleaf cloud login”) and only sent to this URL.</div>
+  </div>
+
+  <h2>Folder sync</h2>
+  <div class="card">
+    <div class="row"><span id="mirrordot" class="dot"></span><span id="mirrorline" class="grow"></span></div>
+    <div class="row"><span class="grow path" id="root">No folder chosen</span>
+      <button id="chooseroot" class="primary">Choose Folder…</button><button id="openroot">Open</button><button id="clearroot">Stop</button></div>
+    <div class="row"><label><input type="checkbox" id="mirrorAll"> Mirror all projects (new ones too)</label></div>
+    <div class="row"><select id="preset" class="grow"><option value="">Cloud storage folders on this Mac…</option></select><button id="usePreset">Use</button></div>
+    <div class="muted">Each project becomes <span class="path">&lt;folder&gt;/&lt;project name&gt;/</span>. Pick a folder inside Google Drive or OneDrive to back it up there — Cloudleaf never talks to those services itself.</div>
+  </div>
+
+  <h2>Projects</h2>
+  <div class="card"><table><thead><tr><th>Project</th><th>Cloud</th><th>Folder</th><th>Status</th></tr></thead><tbody id="projects"></tbody></table></div>
+
+  <h2>Conflicts</h2>
+  <div class="card" id="conflicts"><span class="muted">None.</span></div>
+
+  <h2>General</h2>
+  <div class="card">
+    <div class="row"><label><input type="checkbox" id="launchAtLogin"> Open Cloudleaf at login</label></div>
+    <div class="row"><label class="grow">Developers: run the local server from a Cloudleaf source checkout (empty = <span id="repoMode"></span>) <input type="text" id="repoPath"></label><button id="saverepo">Save</button></div>
+    <div class="row"><span class="muted grow" id="version"></span><button id="checkUpdates">Check for Updates…</button></div>
+  </div>
+
+  <h2>Activity</h2>
+  <div class="card log" id="activity"></div>
+  <div id="err" class="bad"></div>
+</main>
+<script src="settings.js"></script>
+</body></html>

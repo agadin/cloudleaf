@@ -1,0 +1,558 @@
+// Cloudleaf /settings view. Colours come from the themed design tokens (light/dark) and the accent
+// tokens (--bg-accent-01 …), so the orange accent applies automatically.
+
+.cloudleaf-settings-page {
+  background: var(--bg-primary-themed);
+  color: var(--content-primary-themed);
+  min-height: 100vh;
+}
+
+.cl-settings {
+  --cl-accent: var(--bg-accent-01);
+  --cl-accent-soft: color-mix(in srgb, var(--bg-accent-01) 14%, transparent);
+  --cl-radius: 8px;
+
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.cl-settings-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-06);
+  height: 56px;
+  padding: 0 var(--spacing-08);
+  border-bottom: 1px solid var(--border-divider-themed);
+  background: var(--bg-primary-themed);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.cl-settings-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-04);
+  color: var(--content-secondary-themed);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--content-primary-themed);
+    text-decoration: none;
+  }
+
+  .cl-logo {
+    height: 34px;
+    width: auto;
+  }
+}
+
+// one logo per theme (body[data-theme] is set by useThemedPage: 'light' | 'default' = dark)
+body[data-theme='light'] .cl-logo-dark,
+body:not([data-theme='light']) .cl-logo-light {
+  display: none;
+}
+
+.cl-save-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-02);
+  font-size: var(--font-size-02);
+  color: var(--content-secondary-themed);
+
+  .material-symbols {
+    font-size: 18px;
+  }
+
+  &.cl-save-saved .material-symbols {
+    color: var(--content-positive-themed);
+  }
+
+  &.cl-save-error {
+    color: var(--content-danger-themed);
+  }
+}
+
+.cl-settings-layout {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--spacing-10);
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--spacing-09) var(--spacing-08) var(--spacing-13);
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+    gap: var(--spacing-06);
+    padding: var(--spacing-06) var(--spacing-05);
+  }
+}
+
+.cl-settings-sidebar {
+  position: sticky;
+  top: calc(56px + var(--spacing-09));
+  align-self: start;
+
+  @media (max-width: 768px) {
+    position: static;
+  }
+}
+
+.cl-settings-title {
+  font-size: var(--font-size-06);
+  font-weight: 600;
+  margin: 0 0 var(--spacing-06);
+  color: var(--content-primary-themed);
+}
+
+.cl-settings-search {
+  margin-bottom: var(--spacing-05);
+
+  .form-control {
+    background: var(--bg-secondary-themed);
+    color: var(--content-primary-themed);
+    border-color: var(--border-primary-themed);
+
+    &::placeholder {
+      color: var(--content-placeholder-themed);
+    }
+
+    &:focus {
+      border-color: var(--cl-accent);
+      box-shadow: 0 0 0 3px var(--cl-accent-soft);
+    }
+  }
+
+  .form-control-start-icon {
+    color: var(--content-secondary-themed);
+  }
+}
+
+.cl-settings-categories {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  @media (max-width: 768px) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--spacing-02);
+  }
+}
+
+.cl-settings-category {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-04);
+  padding: var(--spacing-03) var(--spacing-04);
+  border-radius: var(--cl-radius);
+  color: var(--content-secondary-themed);
+  text-decoration: none;
+  font-size: var(--font-size-03);
+  line-height: var(--line-height-03);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--bg-secondary-themed);
+    color: var(--content-primary-themed);
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cl-accent);
+    outline-offset: 1px;
+  }
+
+  &.active {
+    background: var(--cl-accent-soft);
+    color: var(--content-primary-themed);
+    font-weight: 600;
+
+    .cl-settings-category-icon {
+      color: var(--cl-accent);
+    }
+  }
+
+  &.cl-dim {
+    opacity: 0.45;
+  }
+
+  .cl-settings-category-icon {
+    font-size: 20px;
+  }
+
+  .cl-settings-category-title {
+    flex: 1;
+  }
+}
+
+.cl-settings-count {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--cl-accent);
+  color: var(--content-primary-dark, #fff);
+  font-size: var(--font-size-01);
+  font-weight: 600;
+  text-align: center;
+}
+
+.cl-settings-content {
+  min-width: 0;
+}
+
+.cl-settings-section-title {
+  font-size: var(--font-size-05);
+  font-weight: 600;
+  margin: 0 0 var(--spacing-02);
+  color: var(--content-primary-themed);
+
+  .cl-settings-query {
+    font-weight: 400;
+    color: var(--content-secondary-themed);
+  }
+}
+
+.cl-settings-section-description {
+  color: var(--content-secondary-themed);
+  margin: 0 0 var(--spacing-07);
+}
+
+.cl-settings-card {
+  border: 1px solid var(--border-divider-themed);
+  border-radius: 12px;
+  background: var(--bg-primary-themed);
+  padding: 0 var(--spacing-07);
+  margin-bottom: var(--spacing-08);
+}
+
+.cl-settings-result-group {
+  margin-top: var(--spacing-06);
+}
+
+.cl-settings-result-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-03);
+  margin-bottom: var(--spacing-03);
+  font-weight: 600;
+  color: var(--content-secondary-themed);
+
+  .cl-settings-result-open {
+    margin-left: auto;
+    font-weight: 400;
+    font-size: var(--font-size-02);
+    color: var(--link-ui-themed);
+  }
+}
+
+.cl-setting-item {
+  border-bottom: 1px solid var(--border-divider-themed);
+  border-radius: 6px;
+  transition: background-color 0.6s;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &.cl-setting-item-flash {
+    background: var(--cl-accent-soft);
+    transition: none;
+  }
+
+  // the editor-settings rows (.ide-setting) are designed for a modal: give them room here
+  .ide-setting {
+    padding: var(--spacing-06) 0;
+    gap: var(--spacing-06);
+    color: var(--content-primary-themed);
+  }
+
+  .ide-setting + .ide-setting {
+    border-top: 1px solid var(--border-divider-themed);
+  }
+
+  .ide-setting-title {
+    color: var(--content-primary-themed);
+    font-weight: 600;
+  }
+
+  .ide-setting-description {
+    color: var(--content-secondary-themed);
+  }
+
+  .form-select,
+  .form-control {
+    background-color: var(--bg-secondary-themed);
+    color: var(--content-primary-themed);
+    border-color: var(--border-primary-themed);
+  }
+
+  .form-check-input:checked {
+    background-color: var(--cl-accent);
+    border-color: var(--cl-accent);
+  }
+}
+
+.cl-settings-value {
+  color: var(--content-secondary-themed);
+  text-align: end;
+}
+
+.cl-settings-dl {
+  margin: 0;
+  display: grid;
+  gap: var(--spacing-02);
+
+  > div {
+    display: flex;
+    gap: var(--spacing-04);
+    justify-content: flex-end;
+  }
+
+  dt {
+    font-weight: 400;
+    color: var(--content-secondary-themed);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  code {
+    color: var(--content-primary-themed);
+  }
+}
+
+.cl-settings-block {
+  padding: var(--spacing-06) 0;
+}
+
+.cl-settings-block-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-06);
+  margin-bottom: var(--spacing-05);
+}
+
+.cl-settings-block-actions {
+  flex-shrink: 0;
+}
+
+.cl-settings-table {
+  margin-bottom: 0;
+  color: var(--content-primary-themed);
+  --bs-table-color: var(--content-primary-themed);
+  --bs-table-bg: transparent;
+  --bs-table-border-color: var(--border-divider-themed);
+
+  th[scope='row'] {
+    font-weight: 400;
+    color: var(--content-secondary-themed);
+  }
+
+  thead th {
+    font-weight: 600;
+    font-size: var(--font-size-02);
+    color: var(--content-secondary-themed);
+  }
+
+  a {
+    color: var(--link-ui-themed);
+  }
+}
+
+.cl-settings-name-form {
+  display: flex;
+  gap: var(--spacing-03);
+  align-items: center;
+
+  .form-control {
+    width: 150px;
+  }
+
+  @media (max-width: 576px) {
+    flex-wrap: wrap;
+  }
+}
+
+.cl-settings-embed {
+  // the git-sync widget is styled for the account settings page
+  .settings-widget-container {
+    padding: 0;
+    border: 0;
+
+    // the PAT form is the only child of its (grid) container: give it the full width
+    > :only-child {
+      grid-column: 1 / -1;
+      min-width: 0;
+    }
+  }
+
+  h4 {
+    color: var(--content-primary-themed);
+  }
+
+  .small,
+  p {
+    color: var(--content-secondary-themed);
+  }
+}
+
+.cl-dictionary-toolbar {
+  display: flex;
+  gap: var(--spacing-04);
+  margin-bottom: var(--spacing-04);
+  flex-wrap: wrap;
+
+  > .form-control {
+    max-width: 220px;
+  }
+}
+
+.cl-dictionary-add {
+  display: flex;
+  gap: var(--spacing-03);
+
+  .form-control {
+    max-width: 180px;
+  }
+}
+
+.cl-dictionary-list {
+  margin: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 2px var(--spacing-04);
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px var(--spacing-03);
+    border-radius: 6px;
+
+    &:hover {
+      background: var(--bg-secondary-themed);
+    }
+  }
+}
+
+.cl-shortcuts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--spacing-03) var(--spacing-08);
+}
+
+.cl-shortcut {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-05);
+
+  dt {
+    min-width: 130px;
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--content-secondary-themed);
+  }
+}
+
+.cl-kbd-combo {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+
+  kbd {
+    display: inline-block;
+    min-width: 24px;
+    padding: 1px 6px;
+    border: 1px solid var(--border-primary-themed);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: var(--bg-secondary-themed);
+    color: var(--content-primary-themed);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-02);
+    text-align: center;
+  }
+
+  .cl-kbd-plus {
+    color: var(--content-secondary-themed);
+    font-size: var(--font-size-01);
+  }
+}
+
+.cl-cost-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--spacing-05);
+  margin-bottom: var(--spacing-05);
+}
+
+.cl-cost-card {
+  border: 1px solid var(--border-divider-themed);
+  border-radius: var(--cl-radius, 8px);
+  padding: var(--spacing-05) var(--spacing-06);
+  background: var(--bg-secondary-themed);
+}
+
+.cl-cost-card-label {
+  font-size: var(--font-size-02);
+  color: var(--content-secondary-themed);
+}
+
+.cl-cost-card-value {
+  font-size: var(--font-size-06);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cl-cost-card-detail {
+  font-size: var(--font-size-01);
+  color: var(--content-secondary-themed);
+}
+
+.cl-about-links li + li {
+  margin-top: var(--spacing-02);
+}
+
+// Embedded in the dashboard overlay (/settings?embed=1)
+.cl-settings-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-04);
+}
+.cl-settings-overlay-title {
+  font-size: var(--font-size-05);
+  font-weight: 600;
+  color: var(--content-primary-themed);
+}
+.cl-settings-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--content-secondary-themed);
+  &:hover { background: var(--bg-secondary-themed); color: var(--content-primary-themed); }
+  &:focus-visible { outline: 2px solid var(--bg-accent-01); outline-offset: 1px; }
+}
+.cl-settings-embedded .cl-settings-topbar { height: 52px; padding: 0 var(--spacing-07); }

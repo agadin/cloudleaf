@@ -1,0 +1,7 @@
+# Cloudleaf system latexmkrc (/usr/local/share/latexmk/LatexMk).
+# From server-ce/config/latexmkrc: equivalent to -gt; forces the primary rule because clsi
+# deletes output.pdf/log before every compile.
+$go_mode = 3;
+# xdvipdfmx re-encodes PNGs at zlib level 9 by default. On the 218-page sample (~100 MB of PNGs)
+# that is 44 s of a 51 s compile; level 6 takes 11 s for a 2% larger PDF.
+$xdvipdfmx = 'xdvipdfmx -z 6 -E -o %D %O %S';

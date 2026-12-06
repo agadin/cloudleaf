@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Cloudleaf. Versions follow [Semantic Versioning](https://semver.org); the Mac app
+and the server share one version number.
+
+## [0.1.0] — 2026-12-06
+
+First public release.
+
+### Server (Cloudflare)
+- Overleaf CE editor ported to Workers + Durable Objects + D1 + R2: file tree, source and visual editor,
+  comments, track changes, chat, real-time collaboration (socket.io + ShareJS OT per project Durable Object).
+- History: versions, diffs, labels, restore of files and whole projects.
+- Compiling with TeX Live 2025 in an on-demand Cloudflare container (incremental, SyncTeX, PDFs in R2),
+  idle timeout configurable.
+- AI assistant on Workers AI: inline completions, chat, commands, error fixing, usage and cost view.
+- GitHub sync per project; encrypted (AES-256-GCM) backups to GitHub with an offline decryptor.
+- Folders, search across projects, templates, archive/trash, settings, dark/light theme.
+- Sign-in with Cloudflare Access or the built-in password login; setup script for new deployments.
+- Folder/cloud sync API (`/api/cloudleaf/sync/*`) for the Mac app.
+
+### Mac app
+- Local-first editor: the same Worker runs locally under workerd (bundled; no Node or source checkout
+  needed), offline editing and compiling.
+- Native TeX Live 2025 installer (identical packages to the compile image), Docker and cloud engines.
+- Two-way sync with a Cloudleaf deployment and/or a plain folder (cloud drives), conflict copies,
+  deletion guard, Finder integration for `.tex` files, menu-bar status.
+- First-run wizard: your own server URL, a folder, or local only (no built-in server address).
+- Developer ID signed, notarized, hardened runtime; automatic updates via GitHub Releases.

@@ -1,0 +1,17 @@
+# Build context is the repo root; only ship what compiler/Dockerfile needs.
+*
+!compiler/patches/
+!compiler/rootfs/
+!compiler/agent/agent.mjs
+!upstream/overleaf-cep/package.json
+!upstream/overleaf-cep/yarn.lock
+!upstream/overleaf-cep/.yarnrc.yml
+!upstream/overleaf-cep/.yarn/patches/
+!upstream/overleaf-cep/libraries/
+!upstream/overleaf-cep/services/*/package.json
+!upstream/overleaf-cep/services/clsi/
+upstream/overleaf-cep/libraries/*/node_modules
+upstream/overleaf-cep/libraries/*/test
+upstream/overleaf-cep/services/clsi/node_modules
+upstream/overleaf-cep/services/clsi/test/acceptance
+upstream/overleaf-cep/services/clsi/test/unit

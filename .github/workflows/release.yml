@@ -1,0 +1,110 @@
+name: Release (macOS app)
+
+# Push a tag `vX.Y.Z` (matching desktop/src-tauri/tauri.conf.json "version") to build, sign, notarize and
+# publish Cloudleaf.app as a DRAFT GitHub release. Review the draft, then publish it: the updater feed
+# (releases/latest/download/latest.json) only sees published releases.
+#
+# Repository secrets:
+#   APPLE_CERTIFICATE           base64 of the "Developer ID Application" certificate + key (.p12)
+#   APPLE_CERTIFICATE_PASSWORD  password of that .p12
+#   APPLE_ID                    Apple ID email used for notarization
+#   APPLE_TEAM_ID               Apple Developer team id
+#   APPLE_APP_PASSWORD          app-specific password of APPLE_ID (notarytool)
+#   TAURI_SIGNING_PRIVATE_KEY   contents of the updater private key (~/.config/cloudleaf/updater.key)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password (empty if none)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build (e.g. v0.1.0)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  macos:
+    runs-on: macos-latest # Apple silicon
+    timeout-minutes: 120
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+
+      - name: Check the tag matches the app version
+        run: |
+          v=$(node -p "require('./desktop/src-tauri/tauri.conf.json').version")
+          [ "v$v" = "$TAG" ] || { echo "tag $TAG != app version v$v"; exit 1; }
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          (cd desktop && npm ci)
+          corepack enable
+          (cd frontend && yarn install --immutable)
+
+      - name: Build the frontend
+        working-directory: frontend
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: yarn build
+
+      - name: Import the signing certificate into a temporary keychain
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/cloudleaf-signing.keychain-db"
+          KC_PW="$(openssl rand -hex 24)"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KC_PW" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PW" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PW" "$KEYCHAIN" >/dev/null
+          # shellcheck disable=SC2046 # word-splitting the existing keychain list is intended
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          ID="$(security find-identity -v -p codesigning "$KEYCHAIN" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)"
+          [ -n "$ID" ] || { echo "no Developer ID Application identity in APPLE_CERTIFICATE"; exit 1; }
+          echo "APPLE_SIGNING_IDENTITY=$ID" >> "$GITHUB_ENV"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: Build, sign, notarize
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          RELEASE_REPO: ${{ github.repository }}
+        run: desktop/scripts/release.sh --out "$RUNNER_TEMP/release"
+
+      - name: Create the draft release and upload the artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/release"
+          notes="$(awk -v v="${TAG#v}" '$0 ~ "^## \\[?"v"\\]?" {p=1; next} /^## / && p {exit} p' "$GITHUB_WORKSPACE/CHANGELOG.md")"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --title "Cloudleaf $TAG" --notes "${notes:-Cloudleaf $TAG}"
+          gh release upload "$TAG" --clobber ./*.dmg ./*.app.tar.gz ./*.app.tar.gz.sig latest.json SHA256SUMS
+
+      - name: Remove the temporary keychain
+        if: always()
+        run: '[ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" || true'

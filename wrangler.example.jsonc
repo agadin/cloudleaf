@@ -1,0 +1,80 @@
+// Cloudleaf Worker configuration TEMPLATE.
+// `node scripts/setup.mjs` renders this into wrangler.jsonc (gitignored) with your account, D1 database,
+// domain and auth mode — see docs/SETUP.md. Values marked "setup" are filled in by the script; everything
+// else must stay in sync with the real config (scripts/test/setup-lib.test.mjs checks this).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cloudleaf", // setup: --name (Worker name; also the default D1 database and R2 bucket name)
+  "account_id": "00000000000000000000000000000000", // setup: your Cloudflare account id (wrangler whoami)
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-08-22",
+  "compatibility_flags": ["nodejs_compat"],
+  // setup: --domain. Removed (and workers_dev = true) when you deploy on workers.dev instead.
+  "routes": [{ "pattern": "cloudleaf.example.com", "custom_domain": true }],
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "limits": { "cpu_ms": 300000 }, // large backups/zips stream for a while
+  // vendored Overleaf libraries resolve without frontend/node_modules (clean deploys)
+  "alias": {
+    "@overleaf/o-error": "./frontend/libraries/o-error/index.cjs",
+    "overleaf-editor-core": "./frontend/libraries/overleaf-editor-core"
+  },
+
+  "assets": {
+    "directory": "frontend/dist",
+    "binding": "ASSETS",
+    // HTML pages are rendered by the Worker; static files come from frontend/dist.
+    "run_worker_first": true
+  },
+
+  "d1_databases": [
+    // setup: database_name + database_id (created or reused by scripts/setup.mjs)
+    { "binding": "DB", "database_name": "cloudleaf", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "worker/migrations" }
+  ],
+  "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "cloudleaf" }], // setup: bucket_name
+  "ai": { "binding": "AI" },
+
+  "durable_objects": {
+    "bindings": [
+      { "name": "PROJECT_DO", "class_name": "ProjectDO" },
+      { "name": "COMPILER_DO", "class_name": "CompilerDO" },
+      { "name": "GITSYNC_DO", "class_name": "GitSyncDO" },
+      { "name": "BACKUP_DO", "class_name": "BackupDO" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["ProjectDO", "CompilerDO", "GitSyncDO"] },
+    { "tag": "v2", "new_sqlite_classes": ["BackupDO"] }
+  ],
+
+  "containers": [
+    {
+      "class_name": "CompilerDO",
+      "image": "./compiler/Dockerfile",
+      // build context = repo root (needs upstream/overleaf-cep); filtered by compiler/Dockerfile.dockerignore
+      "image_build_context": ".",
+      "image_vars": { "INCLUDE_MS_FONTS": "0" }, // Microsoft core fonts: "1" only if YOU accept their EULA (https://corefonts.sourceforge.net/eula.htm); never publish such an image
+      // 1 vCPU / 3 GiB / 14 GB disk (platform rule: ≥3 GiB per vCPU; TeX is single-threaded). Billed only while
+      // awake — it sleeps after COMPILER_IDLE_MS / Settings → Compiler. Fallback if rejected: "standard-3".
+      "instance_type": { "vcpu": 1, "memory_mib": 3072, "disk_mb": 14000 },
+      "max_instances": 1
+    }
+  ],
+
+  "vars": {
+    "APP_ORIGIN": "https://cloudleaf.example.com", // setup: https://<domain> (or the workers.dev URL)
+    // Cloudflare Access (AUTH_MODE=access). setup/you: team domain + the Access application's AUD tag.
+    // With both empty and DEV_USER_EMAIL empty, every request is refused (fail closed).
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "DEV_USER_EMAIL": "",     // only honoured when ACCESS_AUD is empty (local dev). Never set it on a public deployment.
+    "AI_GATEWAY_ID": "", // empty = call Workers AI directly (no AI Gateway)
+    "AI_MODEL_SMART": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+    "AI_MODEL_INLINE": "@cf/zai-org/glm-4.7-flash",
+    "COMPILER_IDLE_MS": "300000",
+    "AUTH_MODE": "access", // setup: --auth. "access" (Cloudflare Access) | "password" (built-in login) — docs/AUTH.md
+    "SOURCE_URL": "https://github.com/agadin/cloudleaf" // AGPL §13 source link. If you deploy MODIFIED code, point this at your source.
+  }
+  // secrets (wrangler secret put; scripts/setup.mjs generates them): SIGNING_KEY, GITHUB_TOKEN_KEY, BACKUP_KEY_WRAP;
+  // SETUP_TOKEN with AUTH_MODE=password (one-time gate for /setup-admin).
+}

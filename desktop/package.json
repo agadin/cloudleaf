@@ -1,0 +1,19 @@
+{
+  "name": "cloudleaf-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cloudleaf for macOS (Tauri 2): local Cloudleaf server + cloud sync + folder mirror",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "tauri": "tauri",
+    "icons": "tauri icon src-tauri/icons/src/app-icon-1024.png -o src-tauri/icons",
+    "build": "tauri build --bundles app,dmg",
+    "test": "cargo test --workspace",
+    "e2e": "python3 e2e/e2e.py",
+    "server-kit": "node scripts/build-server-kit.mjs .. target/release-artifacts/server-kit",
+    "release": "scripts/release.sh"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.10.0"
+  }
+}

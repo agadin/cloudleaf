@@ -1,0 +1,41 @@
+Cloudleaf
+Copyright (c) 2026 Alexander Gadin (modifications and new code)
+
+Cloudleaf is a modified version of Overleaf Community Edition, by way of
+Overleaf Extended CE (https://github.com/yu-i-i/overleaf-cep, commit 282bc7c565ac,
+2026-12-01), which is itself based on Overleaf (https://github.com/overleaf/overleaf).
+
+  Copyright (c) Overleaf, 2014-2026.
+  Copyright (c) yu-i-i, 2024-2026, for his contributions to the CE extensions.
+  Portions of the code are contributed by other developers or derived from other
+  open-source projects and remain subject to their respective copyright notices;
+  see https://github.com/yu-i-i/overleaf-cep/blob/main/CREDITS.md.
+
+  Modifications (c) 2026 Alexander Gadin.
+
+Cloudleaf as a whole, including the vendored and modified Overleaf frontend
+(frontend/), the Cloudflare Worker (worker/), the compile container (compiler/) and
+the macOS app (desktop/), is licensed under the GNU Affero General Public License,
+version 3 (see LICENSE). As required by section 5(a), the modified files carry a
+prominent notice: the changes to Overleaf's code are listed in frontend/PATCHES.md
+and compiler/PATCHES.md, and everything outside frontend/web/ and
+upstream/overleaf-cep/ is new code written for Cloudleaf.
+
+Section 13 (remote network interaction): if you run a modified Cloudleaf for other
+users over a network, you must offer them the Corresponding Source of your version.
+Cloudleaf links to its source from Settings -> About; keep that link pointing at your
+modified source. See docs/LICENSING.md.
+
+Trademarks: "Overleaf" is a trademark of Digital Science. Cloudleaf is
+not affiliated with, endorsed by, or sponsored by Overleaf or Digital Science; the
+name is used here only to state where the code comes from. Other names (TeX Live,
+Microsoft, Arial, Times New Roman, Cloudflare, GitHub, ...) belong to their owners.
+
+Third-party components and their licences: THIRD_PARTY_LICENSES.md
+(regenerate with `node scripts/third-party-licenses.mjs`).
+
+Not included: the Microsoft core fonts (Arial, Times New Roman, ...). They are
+never part of a Cloudleaf release, container image or app. A deployment can opt in
+to download them from Microsoft's original installers at build time
+(INCLUDE_MS_FONTS=1), and the macOS app downloads them only after the user accepts
+Microsoft's EULA. See docs/LICENSING.md.

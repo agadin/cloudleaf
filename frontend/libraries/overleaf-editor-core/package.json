@@ -1,0 +1,23 @@
+{
+  "name": "overleaf-editor-core",
+  "version": "1.0.0",
+  "description": "Library shared between the editor server and clients.",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./*": "./*"
+  },
+  "author": "team@overleaf.com",
+  "license": "Proprietary",
+  "private": true,
+  "dependencies": {
+    "@overleaf/o-error": "workspace:*",
+    "@overleaf/validation-tools": "workspace:*",
+    "check-types": "^5.1.0",
+    "diff-match-patch": "overleaf/diff-match-patch#89805f9c671a77a263fc53461acd62aa7498f688",
+    "lodash": "^4.18.1",
+    "p-map": "^4.0.0",
+    "path-browserify": "^1.0.1",
+    "utf-8-validate": "^5.0.4"
+  }
+}

@@ -1,0 +1,53 @@
+--- a/services/clsi/app/js/LocalCommandRunner.js	2026-12-04 22:26:39
++++ b/services/clsi/app/js/LocalCommandRunner.js	2026-12-04 22:26:48
+@@ -47,7 +47,7 @@
+       { projectId, command, directory, cwd: spawnCwd },
+       'running command'
+     )
+-    logger.warn('timeouts and sandboxing are not enabled with CommandRunner')
++    // Cloudleaf: timeouts are enforced below (sandboxing is still not enabled)
+ 
+     // merge environment settings
+     const env = {}
+@@ -71,7 +71,26 @@
+     let stdout = ''
+     proc.stdout.setEncoding('utf8').on('data', data => (stdout += data))
+ 
++    // Cloudleaf: honour the compile timeout (ms). On expiry kill the whole
++    // process group (latexmk + engine + shell-escape children) and report
++    // `timedout`, mirroring DockerRunner semantics.
++    let timedOut = false
++    let timer = null
++    if (Number.isFinite(timeout) && timeout > 0 && proc.pid) {
++      timer = setTimeout(() => {
++        timedOut = true
++        logger.warn({ projectId, timeout }, 'command timed out, killing process group')
++        try {
++          process.kill(-proc.pid, 'SIGKILL')
++        } catch (err) {
++          logger.warn({ err, projectId }, 'failed to kill timed out process group')
++        }
++      }, timeout)
++      timer.unref?.()
++    }
++
+     proc.on('error', function (err) {
++      if (timer) clearTimeout(timer)
+       killedPids.delete(proc.pid)
+       logger.err(
+         { err, projectId, command, directory },
+@@ -83,8 +102,13 @@
+     proc.on('close', function (code, signal) {
+       let err
+       logger.debug({ code, signal, projectId }, 'command exited')
++      if (timer) clearTimeout(timer)
+       const wasKilled = killedPids.delete(proc.pid)
+-      if (signal === 'SIGTERM' || wasKilled) {
++      if (timedOut) {
++        err = new Error('timed out')
++        err.timedout = true
++        return callback(err)
++      } else if (signal === 'SIGTERM' || wasKilled) {
+         err = new Error('terminated')
+         err.terminated = true
+         return callback(err)

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Cloudleaf",
+  "version": "0.1.0",
+  "identifier": "com.alexandergadin.cloudleaf",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'",
+      "capabilities": [
+        "local-ui"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "category": "Productivity",
+    "shortDescription": "Cloudleaf: local LaTeX editor with native TeX Live, cloud sync and folder sync",
+    "copyright": "Cloudleaf contributors · AGPL-3.0 · based on Overleaf Community Edition",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.png"
+    ],
+    "resources": {
+      "icons/tray-template.png": "tray-template.png"
+    },
+    "macOS": {
+      "minimumSystemVersion": "12.0",
+      "signingIdentity": "-",
+      "entitlements": null
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "tex",
+          "ltx"
+        ],
+        "name": "LaTeX document",
+        "description": "LaTeX source",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "bib"
+        ],
+        "name": "BibTeX database",
+        "role": "Editor",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "cls",
+          "sty",
+          "bbx",
+          "cbx",
+          "dtx",
+          "ins",
+          "bst"
+        ],
+        "name": "LaTeX package/class",
+        "role": "Editor",
+        "rank": "Alternate"
+      }
+    ],
+    "createUpdaterArtifacts": false
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU5NkUxRkFEQzVFMDMwREIKUldUYk1PREZyUjl1NlhaRjNLYWNQcFhnby85cUI3ZURqbHUxOFBXd2JQTitweVVPZEwyME85OC8K",
+      "endpoints": [
+        "https://github.com/agadin/cloudleaf/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}

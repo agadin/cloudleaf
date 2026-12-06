@@ -1,0 +1,25 @@
+{
+  "name": "Cloudleaf",
+  "short_name": "Cloudleaf",
+  "icons": [
+    {
+      "src": "/img/cloudleaf/mark.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "/img/cloudleaf/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/img/cloudleaf/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "theme_color": "#F38020",
+  "background_color": "#ffffff",
+  "start_url": "/project",
+  "display": "standalone"
+}

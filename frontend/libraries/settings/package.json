@@ -1,0 +1,7 @@
+{
+  "name": "@overleaf/settings",
+  "description": "Cloudleaf build-time stand-in for @overleaf/settings: only exposes overleafModuleImports for import-overleaf-module.macro",
+  "version": "3.0.0-cloudleaf",
+  "private": true,
+  "main": "index.js"
+}

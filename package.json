@@ -1,0 +1,36 @@
+{
+  "name": "cloudleaf",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "AGPL-3.0-only",
+  "type": "commonjs",
+  "private": "true",
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/diff-match-patch": "^1.0.36",
+    "@types/lodash": "^4.17.28",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.171.0"
+  },
+  "dependencies": {
+    "check-types": "^11.2.3",
+    "diff-match-patch": "^1.0.5",
+    "fflate": "^0.8.3",
+    "hono": "^4.13.23",
+    "jose": "^6.2.19",
+    "lodash": "^4.18.1",
+    "p-map": "^7.1.1",
+    "path-browserify": "^1.0.1"
+  }
+}

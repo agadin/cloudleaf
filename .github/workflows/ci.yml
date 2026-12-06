@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  # upstream Overleaf CE fork whose sharejs text type the differential OT test compares against
+  UPSTREAM_REPO: https://github.com/yu-i-i/overleaf-cep.git
+  UPSTREAM_COMMIT: 282bc7c565acfa3647e46e988d026491aaf9d9bf
+
+jobs:
+  worker:
+    name: Worker (tsc + vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Type-check
+        run: npx tsc -p .
+      - name: Setup script tests
+        run: node --test scripts/test/*.test.mjs
+      - name: Link the vendored Overleaf libraries the Worker imports (normally done by yarn in frontend/)
+        run: |
+          mkdir -p frontend/node_modules/@overleaf
+          ln -s ../../libraries/o-error frontend/node_modules/@overleaf/o-error
+      - name: Fetch the one upstream file the differential OT test needs
+        run: |
+          git init -q upstream/overleaf-cep && cd upstream/overleaf-cep
+          git remote add origin "$UPSTREAM_REPO"
+          git sparse-checkout set --no-cone services/document-updater/app/js/sharejs/types
+          git fetch -q --depth 1 --filter=blob:none origin "$UPSTREAM_COMMIT"
+          git checkout -q FETCH_HEAD
+      - name: Vitest (Workers pool)
+        run: |
+          set -e
+          for c in api project-do history gitsync templates pages ai compiler settings backup sync auth sharing; do
+            echo "::group::vitest $c"
+            npx vitest run -c "worker/test/$c/vitest.config.mts"
+            echo "::endgroup::"
+          done
+      - name: Vitest (Node)
+        run: |
+          npx vitest run -c worker/test/project-do/vitest.node.config.mts
+          npx vitest run -c worker/test/backup/vitest.node.config.mts
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: corepack enable
+      - name: Yarn cache (global cache, see frontend/.yarnrc.yml)
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-${{ runner.os }}-${{ hashFiles('frontend/yarn.lock') }}
+          restore-keys: yarn-${{ runner.os }}-
+      - name: Webpack cache
+        uses: actions/cache@v4
+        with:
+          path: frontend/web/node_modules/.cache
+          key: webpack-${{ runner.os }}-${{ hashFiles('frontend/yarn.lock') }}-${{ github.sha }}
+          restore-keys: webpack-${{ runner.os }}-${{ hashFiles('frontend/yarn.lock') }}-
+      - name: yarn install
+        working-directory: frontend
+        run: yarn install --immutable
+      # (concurrent local builds use frontend/scripts/locked-build.sh; CI runs the build directly)
+      - name: yarn build
+        working-directory: frontend
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: yarn build
+      - run: npm ci
+      - name: Page shells against the built frontend
+        run: npx vitest run -c worker/test/pages/vitest.config.mts
+      - name: No Overleaf trademarks in UI strings
+        run: node scripts/brand-locales.mjs --check
+      - name: Third-party notices up to date (npm, frontend, cargo)
+        run: node scripts/third-party-licenses.mjs --check
+
+  desktop:
+    name: Desktop (cargo test)
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+      - run: cargo test --workspace --locked

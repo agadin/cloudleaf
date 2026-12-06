@@ -1,0 +1,15 @@
+{
+  "name": "@overleaf/ranges-tracker",
+  "description": "Shared logic for syncing comments and tracked changes with operational transforms",
+  "main": "index.cjs",
+  "files": [
+    "index.cjs",
+    "schemas.js",
+    "types"
+  ],
+  "author": "Overleaf (https://www.overleaf.com)",
+  "private": true,
+  "dependencies": {
+    "@overleaf/validation-tools": "workspace:*"
+  }
+}

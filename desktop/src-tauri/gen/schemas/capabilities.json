@@ -1,0 +1,1 @@
+{"local-ui":{"identifier":"local-ui","description":"IPC only for the app's own bundled pages (loading screen + settings). The Cloudleaf editor pages (http://127.0.0.1:<port>) and the cloud sign-in page are remote content and get NO IPC access.","local":true,"windows":["main","settings"],"permissions":["core:default","dialog:allow-open"]}}
