@@ -23,6 +23,8 @@ First public release.
 - Local-first editor: the same Worker runs locally under workerd (bundled; no Node or source checkout
   needed), offline editing and compiling.
 - Native TeX Live 2025 installer (identical packages to the compile image), Docker and cloud engines.
+- Hardened local server: a per-launch token keeps other local programs out; shell escape off by default with a
+  per-project opt-in in Settings; files arriving through sync are quarantine-flagged for Gatekeeper.
 - Two-way sync with a Cloudleaf deployment and/or a plain folder (cloud drives), conflict copies,
   deletion guard, Finder integration for `.tex` files, menu-bar status.
 - First-run wizard: your own server URL, a folder, or local only (no built-in server address).

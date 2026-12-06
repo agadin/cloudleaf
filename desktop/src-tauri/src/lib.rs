@@ -1221,6 +1221,7 @@ fn compile_state(shared: &Shared) -> Value {
         "msFontsInstalling": shared.msfonts_installing.load(Ordering::SeqCst),
         "msFontsError": *shared.msfonts_error.lock().unwrap(),
         "runner": runner.map(|r| r.status.lock().unwrap().clone()),
+        "shellEscape": compile::CompileSettings::load(&shared.data_dir).shell_escape,
     })
 }
 
@@ -1269,6 +1270,20 @@ fn ui_log(shared: &Shared, msg: &str) {
 #[tauri::command]
 fn report_error(shared: State<'_, Arc<Shared>>, message: String) {
     ui_log(&shared, &message);
+}
+
+/// Per-project opt-in to unrestricted `\\write18` (-shell-escape) for native compiles. Only this
+/// command (the local user, in Settings) changes it; a project or compile request never can.
+#[tauri::command]
+fn set_shell_escape(shared: State<'_, Arc<Shared>>, project: String, on: bool) -> Result<(), String> {
+    if project.is_empty() || project.len() > 64 || !project.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("invalid project id".into());
+    }
+    let mut s = compile::CompileSettings::load(&shared.data_dir);
+    s.set_shell_escape(&project, on);
+    s.save(&shared.data_dir)?;
+    ui_log(&shared, &format!("shell escape {} for project {project}", if on { "enabled" } else { "disabled" }));
+    Ok(())
 }
 
 #[tauri::command]
@@ -1624,7 +1639,7 @@ pub fn run() {
         .manage(shared.clone())
         .invoke_handler(tauri::generate_handler![
             get_state, save_settings, set_project, choose_root, clear_root, sync_now, set_paused, approve, reset_mirror,
-            open_folder, sign_in, sign_out, restart_local_server, open_editor, show_log, set_compile_engine, install_texlive,
+            open_folder, sign_in, sign_out, restart_local_server, open_editor, show_log, set_compile_engine, set_shell_escape, install_texlive,
             finish_setup, unlink_folder, report_error, check_updates, install_ms_fonts, remove_ms_fonts, open_ms_fonts_eula
         ])
         .menu(build_app_menu)

@@ -107,9 +107,10 @@ function render() {
     return `<tr><td><b>${esc(p.name)}</b><div class="muted">${esc(where)}</div>${p.folder ? `<div class="path"><a href="#" data-open="${esc(p.folder)}">${esc(p.folder)}</a></div>` : ''}</td>
       <td><input type="checkbox" data-cloud="${p.id}" ${cloudOn ? 'checked' : ''}></td>
       <td><input type="checkbox" data-mirror="${p.id}" ${mirrorOn ? 'checked' : ''} ${cfg.sync.mirrorRoot ? '' : 'disabled'}></td>
+      <td><input type="checkbox" data-shell="${p.id}" title="Allow shell escape (\\write18): lets this project's documents run commands on this Mac" ${(s.compile?.shellEscape || []).includes(p.id) ? 'checked' : ''}></td>
       <td>${p.lastSync ? 'synced ' + time(p.lastSync) : '<span class="muted">—</span>'}${linked}${pend}${err}</td></tr>`
   })
-  $('projects').innerHTML = rows.join('') || '<tr><td colspan="4" class="muted">No projects yet.</td></tr>'
+  $('projects').innerHTML = rows.join('') || '<tr><td colspan="5" class="muted">No projects yet.</td></tr>'
   $('conflicts').innerHTML = st.conflicts.length
     ? st.conflicts.slice().reverse().map(c => `<div><b>${esc(c.project)}</b> — ${esc(c.path)}: your version kept as <span class="path">${esc(c.copy)}</span> <span class="muted">${time(c.at)}</span></div>`).join('')
     : '<span class="muted">None. When the same file changes in two places, the cloud version stays and the other is kept as “name (conflict date).ext”.</span>'
@@ -139,6 +140,10 @@ document.addEventListener('change', e => {
   if (t.name === 'engine') act(invoke('set_compile_engine', { engine: t.value })).then(refresh)
   if (t.dataset.mirror) act(invoke('set_project', { id: t.dataset.mirror, mirror: t.checked, cloud: null })).then(refresh)
   if (t.dataset.cloud) act(invoke('set_project', { id: t.dataset.cloud, cloud: t.checked, mirror: null })).then(refresh)
+  if (t.dataset.shell) {
+    if (t.checked && !confirm('Allow shell escape for this project?\n\nIts documents will be able to run any command on this Mac (\\write18), with your permissions. Needed for packages like minted or svg. Only turn this on for projects whose files you trust, including files from collaborators and cloud sync.')) { t.checked = false; return }
+    act(invoke('set_shell_escape', { project: t.dataset.shell, on: t.checked })).then(refresh)
+  }
 })
 $('syncnow').onclick = () => act(invoke('sync_now'))
 $('pause').onclick = () => act(invoke('set_paused', { paused: !state.config.sync.paused })).then(refresh)

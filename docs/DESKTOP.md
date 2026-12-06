@@ -219,9 +219,13 @@ system latexmkrc (incl. `xdvipdfmx -z 6`), 240 s timeout (whole process group ki
 `.Rtex/.Rmd/.Rnw/.md` roots mapped to `.tex`, draft mode, incremental sync state, binary resources cached by
 hash, the last 2 builds kept, SyncTeX both directions and word count (texcount) from the same TeX Live.
 
-> **Shell-escape is enabled, exactly as in the compile image.** Locally that means a document's `\write18`
-> runs as **your macOS user** (with your file permissions), not inside a container. Only compile documents you
-> trust, or choose the Docker engine for untrusted ones.
+> **Shell escape is off by default.** Native compiles pass `-no-shell-escape` (TeX Live's restricted list
+> still applies), so a document's `\write18` cannot run commands. Packages that need it (`minted`, `svg`,
+> `gnuplottex`, ...) can be enabled **per project** in Settings → Projects → *Shell escape*; the app asks for
+> confirmation, because that project's `\write18` then runs as **your macOS user** with your file
+> permissions, not inside a container. The setting lives in `compile-settings.json` in the app's data folder and
+> can only be changed there (never by a project's files, collaborators or a compile request). The cloud
+> compile container keeps shell escape enabled, as in Overleaf.
 
 ### TeX Live 2025 (native engine)
 
@@ -329,7 +333,7 @@ get “AI needs an internet connection”), GitHub push/pull and backups.
   produces no entries.
 * Folder access is confined to the sync folder and linked folders: every path is validated (no `..`, absolute
   paths, NUL), joined under the project folder, and symlinks are never followed.
-* Compiles run as your user with shell-escape (see *Compiling*).
+* Compiles run as your user, without shell escape unless you enable it for a project (see *Compiling*).
 * Local data: `~/Library/Application Support/Cloudleaf/` — `config.json`, `state/` (local D1/R2/DO), `server/`
   (bundle, generated config, `.dev.vars`, `secrets.json`, `workerd.capnp`, mode 0600), `sync/` (sync bases),
   `compiles/`, `texlive-2025/`, `logs/` (`server.log`, `ui.log`).
