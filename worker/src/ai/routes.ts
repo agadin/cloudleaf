@@ -18,11 +18,12 @@ import type {
 } from './shared'
 import { AI_BASE, cleanBlockOutput, cleanInlineCompletion, minimalLinePatch, parseFixOutput } from './shared'
 import { buildCommandPrompt, buildFixErrorPrompt, buildInlinePrompt, stripLineNumbers } from './prompts'
-import { callChat, classifyError, streamChat } from './ai-client'
+import { classifyError } from './ai-client'
 import { cooldown } from './ratelimit'
 import { getUsage } from './usage'
 import { estimateTokens } from './tokens'
-import { account, checkLimits, handleAiError, modelFor, readJson, userIdOf } from './helpers'
+import { account, aiFor, aiUnavailable, checkLimits, handleAiError, readJson, userIdOf } from './helpers'
+import { upstreamRpmFor } from './provider-config'
 import { chatApp } from './chat-routes'
 
 const INLINE_CACHE_TTL_S = 3600
@@ -75,28 +76,34 @@ export function hashKey(s: string): string {
 aiApp.post(`${AI_BASE}/complete`, async c => {
   const body = await readJson<CompleteRequest>(c)
   if (body instanceof Response) return body
-  const model = modelFor(c.env, 'inline')
+  const res = await aiFor(c, 'inline')
+  const { model } = res.resolved
+  const via = { provider: res.resolved.provider, local: res.resolved.local }
   const empty: CompleteResponse = { completion: '', cached: false, model, usage: { inputTokens: 0, outputTokens: 0 } }
   if (typeof body.prefix !== 'string') return c.json({ error: 'prefix required' }, 400)
   if (body.mode === 'off' && !body.manual) return c.json(empty)
+  // AI switched off: ghost text just stays empty (an explicit Alt+\ request gets the reason)
+  if (!res.ai) return res.error?.code === 'ai_disabled' && !body.manual ? c.json(empty) : aiUnavailable(c, res)
+  const ai = res.ai
 
   const userId = userIdOf(c)
   const prompt = buildInlinePrompt(body)
-  const key = hashKey(model + '\u0000' + JSON.stringify(prompt.messages))
+  const scope = res.resolved.provider === 'workers-ai' ? '' : `${res.resolved.provider}\u0000${res.resolved.baseUrl}\u0000`
+  const key = hashKey(scope + model + '\u0000' + JSON.stringify(prompt.messages))
   const hit = inlineCache.get(key)
   if (hit !== undefined) {
-    account(c, { userId, model, kind: 'inline', cacheHit: true })
+    account(c, { userId, model, kind: 'inline', cacheHit: true, ...via })
     return c.json({ ...empty, completion: hit, cached: true } satisfies CompleteResponse)
   }
 
-  const limited = await checkLimits(c, userId, 'inline', model)
+  const limited = await checkLimits(c, userId, 'inline', model, upstreamRpmFor(res.resolved))
   if (limited) {
-    account(c, { userId, model, kind: 'inline', rateLimited: true })
+    account(c, { userId, model, kind: 'inline', rateLimited: true, ...via })
     return limited
   }
 
   try {
-    const { text, usage } = await callChat(c.env, model, prompt.messages, {
+    const { text, usage } = await ai.complete(prompt.messages, {
       maxTokens: prompt.maxTokens,
       temperature: 0,
       reasoningEffort: 'none',
@@ -108,11 +115,11 @@ aiApp.post(`${AI_BASE}/complete`, async c => {
     const completion = cleanInlineCompletion(text, { prefix: prompt.prefix, suffix: prompt.suffix })
     const inputTokens = usage?.inputTokens ?? prompt.promptTokens
     const outputTokens = usage?.outputTokens ?? estimateTokens(text)
-    account(c, { userId, model, kind: 'inline', request: true, inputTokens, outputTokens, cachedInputTokens: usage?.cachedInputTokens })
+    account(c, { userId, model, kind: 'inline', request: true, inputTokens, outputTokens, cachedInputTokens: usage?.cachedInputTokens, ...via })
     inlineCache.set(key, completion)
     return c.json({ completion, cached: false, model, usage: { inputTokens, outputTokens } } satisfies CompleteResponse)
   } catch (err) {
-    return handleAiError(c, classifyError(err), model, userId, 'inline')
+    return handleAiError(c, classifyError(err), model, userId, 'inline', via)
   }
 })
 
@@ -123,17 +130,21 @@ aiApp.post(`${AI_BASE}/command`, async c => {
   if ((!body.preset || body.preset === 'free') && !body.instruction?.trim()) return c.json({ error: 'instruction required' }, 400)
 
   const userId = userIdOf(c)
-  const model = modelFor(c.env, 'command')
-  const limited = await checkLimits(c, userId, 'command', model)
+  const res = await aiFor(c, 'command')
+  if (!res.ai) return aiUnavailable(c, res)
+  const ai = res.ai
+  const { model } = res.resolved
+  const via = { provider: res.resolved.provider, local: res.resolved.local }
+  const limited = await checkLimits(c, userId, 'command', model, upstreamRpmFor(res.resolved))
   if (limited) {
-    account(c, { userId, model, kind: 'command', rateLimited: true })
+    account(c, { userId, model, kind: 'command', rateLimited: true, ...via })
     return limited
   }
   const prompt = buildCommandPrompt(body)
 
   let chunks: AsyncGenerator<{ text?: string; usage?: { inputTokens: number; outputTokens: number; cachedInputTokens: number } }>
   try {
-    chunks = await streamChat(c.env, model, prompt.messages, {
+    chunks = await ai.stream(prompt.messages, {
       maxTokens: prompt.maxTokens,
       temperature: 0.2,
       reasoningEffort: 'none',
@@ -141,7 +152,7 @@ aiApp.post(`${AI_BASE}/command`, async c => {
       metadata: { kind: 'command' },
     })
   } catch (err) {
-    return handleAiError(c, classifyError(err), model, userId, 'command')
+    return handleAiError(c, classifyError(err), model, userId, 'command', via)
   }
   cooldown.noteSuccess(model)
 
@@ -163,12 +174,12 @@ aiApp.post(`${AI_BASE}/command`, async c => {
       }
       const inputTokens = usage?.inputTokens ?? prompt.promptTokens
       const outputTokens = usage?.outputTokens ?? estimateTokens(raw)
-      account(c, { userId, model, kind: 'command', request: true, inputTokens, outputTokens, cachedInputTokens: usage?.cachedInputTokens })
+      account(c, { userId, model, kind: 'command', request: true, inputTokens, outputTokens, cachedInputTokens: usage?.cachedInputTokens, ...via })
       await send({ type: 'done', text: cleanBlockOutput(raw), usage: { inputTokens, outputTokens }, model })
     } catch (err) {
       const e = classifyError(err)
       if (e.status === 429) cooldown.note429(model, e.retryAfter)
-      account(c, { userId, model, kind: 'command', request: true, inputTokens: prompt.promptTokens, outputTokens: estimateTokens(raw) })
+      account(c, { userId, model, kind: 'command', request: true, inputTokens: prompt.promptTokens, outputTokens: estimateTokens(raw), ...via })
       if (e.status !== 499) await send({ type: 'error', status: e.status, message: e.message.slice(0, 300), retryAfter: e.retryAfter }).catch(() => {})
     } finally {
       await writer.close().catch(() => {})
@@ -191,15 +202,19 @@ aiApp.post(`${AI_BASE}/fix-error`, async c => {
   if (!body.error?.message || !Array.isArray(body.excerpt?.lines)) return c.json({ error: 'error and excerpt required' }, 400)
 
   const userId = userIdOf(c)
-  const model = modelFor(c.env, 'fix')
-  const limited = await checkLimits(c, userId, 'fix', model)
+  const res = await aiFor(c, 'fix')
+  if (!res.ai) return aiUnavailable(c, res)
+  const ai = res.ai
+  const { model } = res.resolved
+  const via = { provider: res.resolved.provider, local: res.resolved.local }
+  const limited = await checkLimits(c, userId, 'fix', model, upstreamRpmFor(res.resolved))
   if (limited) {
-    account(c, { userId, model, kind: 'fix', rateLimited: true })
+    account(c, { userId, model, kind: 'fix', rateLimited: true, ...via })
     return limited
   }
   const prompt = buildFixErrorPrompt(body)
   try {
-    const { text, usage } = await callChat(c.env, model, prompt.messages, {
+    const { text, usage } = await ai.complete(prompt.messages, {
       maxTokens: prompt.maxTokens,
       temperature: 0,
       reasoningEffort: 'low',
@@ -211,7 +226,7 @@ aiApp.post(`${AI_BASE}/fix-error`, async c => {
     cooldown.noteSuccess(model)
     const inputTokens = usage?.inputTokens ?? prompt.promptTokens
     const outputTokens = usage?.outputTokens ?? estimateTokens(text)
-    account(c, { userId, model, kind: 'fix', request: true, inputTokens, outputTokens, cachedInputTokens: usage?.cachedInputTokens })
+    account(c, { userId, model, kind: 'fix', request: true, inputTokens, outputTokens, cachedInputTokens: usage?.cachedInputTokens, ...via })
 
     const { explanation, corrected } = parseFixOutput(text)
     const original = body.excerpt.lines.slice(0, 80)
@@ -228,12 +243,13 @@ aiApp.post(`${AI_BASE}/fix-error`, async c => {
     const res: FixErrorResponse = { explanation, patch, corrected: correctedLines, model, usage: { inputTokens, outputTokens } }
     return c.json(res)
   } catch (err) {
-    return handleAiError(c, classifyError(err), model, userId, 'fix')
+    return handleAiError(c, classifyError(err), model, userId, 'fix', via)
   }
 })
 
 aiApp.get(`${AI_BASE}/usage`, async c => {
-  const models = { inline: modelFor(c.env, 'inline'), smart: modelFor(c.env, 'command') }
+  const [inline, smart] = await Promise.all([aiFor(c, 'inline'), aiFor(c, 'command')])
+  const models = { inline: inline.resolved.model, smart: smart.resolved.model }
   try {
     return c.json(await getUsage(c.env.DB, userIdOf(c), models))
   } catch (err) {

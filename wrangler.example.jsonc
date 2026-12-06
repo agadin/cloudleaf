@@ -32,7 +32,7 @@
     { "binding": "DB", "database_name": "cloudleaf", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "worker/migrations" }
   ],
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "cloudleaf" }], // setup: bucket_name
-  "ai": { "binding": "AI" },
+  "ai": { "binding": "AI" }, // Workers AI. Remove it (and set AI_PROVIDER below) to use another AI provider.
 
   "durable_objects": {
     "bindings": [
@@ -71,10 +71,20 @@
     "AI_GATEWAY_ID": "", // empty = call Workers AI directly (no AI Gateway)
     "AI_MODEL_SMART": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
     "AI_MODEL_INLINE": "@cf/zai-org/glm-4.7-flash",
+    // AI providers (all optional; docs/SETUP.md "AI providers"). Unset AI_PROVIDER = Workers AI when the "ai"
+    // binding exists, else AI is off. Users can override the provider per feature in Settings -> AI.
+    // "AI_PROVIDER": "anthropic",            // workers-ai | openai (any OpenAI-compatible API) | anthropic | none
+    // "AI_BASE_URL": "https://openrouter.ai/api/v1", // openai/anthropic endpoint of the deployment provider
+    // "AI_MODEL_COMPLETE": "claude-haiku-5-5",  // per-feature models of the deployment provider
+    // "AI_MODEL_CHAT": "claude-sonnet-5-5",
+    // "AI_MODEL_COMMANDS": "claude-sonnet-5-5",
+    // "AI_ALLOW_CUSTOM_ENDPOINTS": "1",       // let non-admin users pick any http(s) base URL (default: admins only)
     "COMPILER_IDLE_MS": "300000",
     "AUTH_MODE": "access", // setup: --auth. "access" (Cloudflare Access) | "password" (built-in login) — docs/AUTH.md
     "SOURCE_URL": "https://github.com/agadin/cloudleaf" // AGPL §13 source link. If you deploy MODIFIED code, point this at your source.
   }
   // secrets (wrangler secret put; scripts/setup.mjs generates them): SIGNING_KEY, GITHUB_TOKEN_KEY, BACKUP_KEY_WRAP;
   // SETUP_TOKEN with AUTH_MODE=password (one-time gate for /setup-admin).
+  // Optional AI secrets: AI_API_KEY (key of AI_PROVIDER, sent only to AI_BASE_URL / the official URL) and
+  // AI_KEY_SECRET (32+ random chars; encrypts the API keys users enter in Settings -> AI; unset = disabled).
 }

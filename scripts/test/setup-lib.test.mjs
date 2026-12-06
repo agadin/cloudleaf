@@ -149,6 +149,7 @@ test('dry run: prints the plan, calls only through the runner, writes nothing, r
     'secret put SIGNING_KEY',
     'secret put GITHUB_TOKEN_KEY',
     'secret put BACKUP_KEY_WRAP',
+    'secret put AI_KEY_SECRET',
     'secret put SETUP_TOKEN',
     'd1 migrations apply cl --remote',
     'deploy',
@@ -177,7 +178,7 @@ test('real flow (fake wrangler): reuses resources, keeps existing secrets, pipes
   assert.ok(!cmds.includes('r2 bucket create cloudleaf'))
   assert.ok(!cmds.includes('secret put GITHUB_TOKEN_KEY')) // never rotated
   const puts = calls.filter(c => c.args[1] === 'put')
-  assert.deepEqual(puts.map(c => c.args[2]), ['SIGNING_KEY', 'BACKUP_KEY_WRAP', 'SETUP_TOKEN'])
+  assert.deepEqual(puts.map(c => c.args[2]), ['SIGNING_KEY', 'BACKUP_KEY_WRAP', 'AI_KEY_SECRET', 'SETUP_TOKEN'])
   assert.deepEqual(puts.map(c => c.input), secrets)
   const cfg = parseJsonc(written['wrangler.jsonc'])
   assert.equal(cfg.account_id, 'f'.repeat(32))
@@ -208,5 +209,5 @@ test('--local writes a placeholder config and .dev.vars without calling wrangler
   assert.equal(cfg.account_id, undefined)
   assert.equal(cfg.routes, undefined)
   assert.equal(cfg.vars.AUTH_MODE, 'password')
-  assert.match(written['.dev.vars'], /^SIGNING_KEY=.+\nGITHUB_TOKEN_KEY=.+\nBACKUP_KEY_WRAP=.+\nSETUP_TOKEN=.+\n$/)
+  assert.match(written['.dev.vars'], /^SIGNING_KEY=.+\nGITHUB_TOKEN_KEY=.+\nBACKUP_KEY_WRAP=.+\nAI_KEY_SECRET=.+\nSETUP_TOKEN=.+\n$/)
 })

@@ -32,6 +32,16 @@ export interface Env {
   AI_DAILY_GLOBAL_MICROUSD?: string
   AI_DAILY_USER_REQUESTS?: string
   AI_DAILY_GLOBAL_REQUESTS?: string
+  // Pluggable AI providers (worker/src/ai/provider-config.ts, docs/SETUP.md "AI providers"). All optional:
+  // unset AI_PROVIDER = Workers AI when the AI binding exists, else AI disabled.
+  AI_PROVIDER?: string // 'workers-ai' | 'openai' | 'anthropic' | 'none'
+  AI_BASE_URL?: string // openai-compatible / anthropic base URL of the deployment provider
+  AI_API_KEY?: string // secret; only ever sent to AI_PROVIDER at AI_BASE_URL
+  AI_MODEL_COMPLETE?: string // per-feature model of the deployment provider
+  AI_MODEL_CHAT?: string
+  AI_MODEL_COMMANDS?: string
+  AI_KEY_SECRET?: string // secret; encrypts per-user API keys (unset → per-user keys disabled)
+  AI_ALLOW_CUSTOM_ENDPOINTS?: string // '1' → any user may set any http(s) base URL (else admins only)
   // Login system + AGPL §13 source link. See docs/AUTH.md.
   AUTH_MODE?: string // 'access' (default) | 'password'
   SETUP_TOKEN?: string // secret; password mode: one-time gate for /setup-admin

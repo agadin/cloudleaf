@@ -116,13 +116,23 @@ export function AiInlineModeSetting() {
   )
 }
 
-const MODEL_LABELS: Record<string, string> = { inline: 'Inline suggestions', smart: 'Edits, fixes and chat', chat: 'Chat' }
+const MODEL_LABELS: Record<string, string> = {
+  inline: 'Inline suggestions',
+  smart: 'Edits, fixes and chat',
+  complete: 'Inline suggestions',
+  chat: 'Chat',
+  commands: 'Commands and fixes',
+}
 
 export function AiModelsSetting() {
   const { info } = useCloudleafSettings()
   const entries = Object.entries(info.models)
   return (
-    <InfoRow id="aiModels" label="Models" description={`Workers AI${info.aiGateway ? ' via AI Gateway' : ', called directly'}. Set by the deployment (wrangler.jsonc).`}>
+    <InfoRow
+      id="aiModels"
+      label="Deployment models"
+      description={`Defaults set by the deployment (wrangler vars)${info.aiGateway ? '; Workers AI via AI Gateway' : ''}. Override them per feature under Providers.`}
+    >
       {entries.length === 0 ? (
         <span className="text-muted">Not configured</span>
       ) : (
@@ -148,11 +158,13 @@ export interface AiBucket {
   inputTokens: number
   outputTokens: number
   usd: number
+  /** Requests to models without a price (tokens only). */
+  unpricedRequests?: number
 }
 export interface AiUsage {
   today: AiBucket
   thisMonth: AiBucket
-  byModel: { model: string; today: AiBucket; thisMonth: AiBucket }[]
+  byModel: { model: string; provider?: string; today: AiBucket; thisMonth: AiBucket }[]
 }
 
 const fmtTokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
@@ -170,7 +182,46 @@ export function useAiUsage() {
   return { usage, error, load }
 }
 
+const PROVIDER_NAMES: Record<string, string> = { openai: 'OpenAI-compatible', anthropic: 'Anthropic' }
+const costCell = (b: AiBucket) => (b.unpricedRequests && !b.usd ? '—' : formatUsd(b.usd))
+
 export function AiUsageTable({ usage }: { usage: AiUsage }) {
+  const models = usage.byModel.filter(m => m.thisMonth.requests > 0 || m.thisMonth.cacheHits > 0)
+  return (
+    <>
+      <AiUsageTotals usage={usage} />
+      {models.length > 1 || models.some(m => m.provider) ? (
+        <table className="table table-sm cl-settings-table">
+          <thead>
+            <tr>
+              <th scope="col">This month, by model</th>
+              <th scope="col">Requests</th>
+              <th scope="col">Tokens in / out</th>
+              <th scope="col">Est. cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            {models.map(m => (
+              <tr key={`${m.provider ?? ''}:${m.model}`}>
+                <th scope="row" translate="no">
+                  <code>{m.model}</code>
+                  <span className="text-muted"> · {m.provider ? (PROVIDER_NAMES[m.provider] ?? m.provider) : 'Workers AI'}</span>
+                </th>
+                <td>{m.thisMonth.requests}</td>
+                <td>
+                  {fmtTokens(m.thisMonth.inputTokens)} / {fmtTokens(m.thisMonth.outputTokens)}
+                </td>
+                <td>{costCell(m.thisMonth)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+    </>
+  )
+}
+
+function AiUsageTotals({ usage }: { usage: AiUsage }) {
   return (
     <table className="table table-sm cl-settings-table">
       <thead>
@@ -198,7 +249,15 @@ export function AiUsageTable({ usage }: { usage: AiUsage }) {
             <td>
               {fmtTokens(b.inputTokens)} / {fmtTokens(b.outputTokens)}
             </td>
-            <td>{formatUsd(b.usd)}</td>
+            <td>
+              {costCell(b)}
+              {b.unpricedRequests ? (
+                <span className="text-muted" title="Models missing from the price table are counted in tokens only">
+                  {' '}
+                  (+{b.unpricedRequests} unpriced)
+                </span>
+              ) : null}
+            </td>
           </tr>
         ))}
       </tbody>
@@ -212,7 +271,7 @@ export function AiUsageSetting({ id = 'aiUsage' }: { id?: string }) {
     <BlockRow
       id={id}
       label="AI usage"
-      description="Estimated from token counts and Workers AI list prices. Workers AI includes 10,000 free neurons per day."
+      description="Estimated from token counts and list prices (Workers AI includes 10,000 free neurons per day). Local models cost nothing; models without a known price show tokens only (—)."
       actions={
         <OLButton size="sm" variant="secondary" onClick={load}>
           Refresh

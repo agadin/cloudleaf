@@ -99,6 +99,8 @@ export interface UsageBucket {
   outputTokens: number
   /** Estimated cost in USD. */
   usd: number
+  /** Billed requests whose cost is unknown (model missing from the price table): tokens only. */
+  unpricedRequests?: number
 }
 
 export interface UsageResponse {
@@ -106,7 +108,8 @@ export interface UsageResponse {
   month: string // YYYY-MM
   today: UsageBucket
   thisMonth: UsageBucket
-  byModel: Array<{ model: string; today: UsageBucket; thisMonth: UsageBucket }>
+  /** `provider` is set for non-Workers-AI rows (openai / anthropic). */
+  byModel: Array<{ model: string; provider?: string; today: UsageBucket; thisMonth: UsageBucket }>
   models: { inline: string; smart: string }
 }
 

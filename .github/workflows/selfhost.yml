@@ -1,0 +1,81 @@
+name: Self-host image
+
+# Builds the self-hosting web image (selfhost/Dockerfile) and smoke-tests it: the container starts, the
+# D1 migrations are applied (and stay applied across a restart), /login answers, the first administrator
+# is created with the setup token, a project is created and its editor + realtime websocket work.
+# The compile image (compiler/Dockerfile, ~8 GB) is not built here. Nothing is pushed or published.
+
+on:
+  push:
+    branches: [main]
+    paths: ['selfhost/**', 'worker/**', 'frontend/**', 'package-lock.json', 'wrangler.example.jsonc', 'desktop/local-server/gen-config.mjs', '.github/workflows/selfhost.yml']
+  pull_request:
+    paths: ['selfhost/**', 'worker/**', 'frontend/**', 'package-lock.json', 'wrangler.example.jsonc', 'desktop/local-server/gen-config.mjs', '.github/workflows/selfhost.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selfhost-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selfhost:
+    name: Self-host (unit tests + image smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Link the vendored Overleaf libraries the Worker imports
+        run: |
+          mkdir -p frontend/node_modules/@overleaf
+          ln -s ../../libraries/o-error frontend/node_modules/@overleaf/o-error
+      - name: Type-check (worker + selfhost entry)
+        run: npx tsc -p selfhost
+      - name: Unit tests (selfhost adapter + launcher)
+        run: |
+          npx vitest run -c selfhost/test/vitest.config.mts
+          npx vitest run -c selfhost/test/workers/vitest.config.mts
+
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the web image (not pushed)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: selfhost/Dockerfile
+          tags: cloudleaf-selfhost:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=selfhost
+          cache-to: type=gha,scope=selfhost,mode=max
+
+      - name: Throwaway test secrets
+        run: |
+          echo "SETUP_TOKEN=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          echo "COMPILE_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "MIGRATIONS=$(ls worker/migrations/*.sql | wc -l)" >> "$GITHUB_ENV"
+      - name: Start the container
+        run: |
+          docker volume create cloudleaf-ci-data
+          docker run -d --name cloudleaf -p 127.0.0.1:8080:8080 -v cloudleaf-ci-data:/data \
+            -e PUBLIC_URL=http://localhost:8080 -e SETUP_TOKEN -e COMPILE_TOKEN -e AUTH_MODE=password \
+            cloudleaf-selfhost:ci
+      - name: Smoke test
+        run: node selfhost/test/smoke.mjs --url http://localhost:8080 --setup-token "$SETUP_TOKEN" --migrations "$MIGRATIONS" --timeout 90
+      - name: Restart keeps data and does not re-apply migrations
+        run: |
+          docker restart cloudleaf
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          test "$(curl -fsS http://localhost:8080/healthz | node -pe 'JSON.parse(require("fs").readFileSync(0)).migrations')" = "$MIGRATIONS"
+          # the administrator exists now: /login renders the login form instead of redirecting to /setup-admin
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/login)" = 200
+          docker logs cloudleaf 2>&1 | grep -q 'created the database' && test "$(docker logs cloudleaf 2>&1 | grep -c 'applied migration')" = 0
+      - name: Container logs
+        if: always()
+        run: docker logs cloudleaf 2>&1 | tail -200 || true

@@ -1,0 +1,66 @@
+# Self-hosted Cloudleaf: editor + real-time collaboration + history + compiles, no Cloudflare account.
+# Guide: docs/SELF_HOSTING.md. Quick start (from the repository root):
+#   git clone https://github.com/yu-i-i/overleaf-cep upstream/overleaf-cep   # sources of the compile service
+#   cp selfhost/.env.example selfhost/.env && $EDITOR selfhost/.env           # PUBLIC_URL, SETUP_TOKEN, COMPILE_TOKEN
+#   docker compose -f selfhost/docker-compose.yml up -d --build
+# then open <PUBLIC_URL>/setup-admin and create the administrator with SETUP_TOKEN.
+name: cloudleaf
+
+services:
+  cloudleaf:
+    build:
+      context: ..
+      dockerfile: selfhost/Dockerfile
+    image: ${CLOUDLEAF_IMAGE:-cloudleaf-selfhost:local}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # wiring inside this stack (override only if you rename the services)
+      COMPILE_URL: http://compiler:8080
+      INTERNAL_ORIGIN: http://cloudleaf:8080
+    ports:
+      # Default: only reachable from this host (put a reverse proxy with HTTPS in front, see the guide).
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    volumes:
+      - cloudleaf-data:/data
+    networks: [default, compile]
+    depends_on:
+      compiler:
+        condition: service_started
+    stop_grace_period: 30s
+
+  # TeX Live 2025 (full) + Overleaf clsi: the same image as the Cloudflare deployment's compile container.
+  # Built WITHOUT the Microsoft core fonts (their EULA forbids redistribution); Arial/Times New Roman/
+  # Courier New resolve to the metric-compatible Liberation fonts. Never publish an image built otherwise.
+  compiler:
+    build:
+      context: ..
+      dockerfile: compiler/Dockerfile
+      args:
+        INCLUDE_MS_FONTS: "0"
+    image: ${COMPILER_IMAGE:-cloudleaf-compiler:selfhost}
+    platform: linux/amd64 # TeX Live image is amd64-only; runs emulated (slower) on arm64 hosts
+    restart: unless-stopped
+    environment:
+      COMPILE_TOKEN: ${COMPILE_TOKEN:?set COMPILE_TOKEN in selfhost/.env}
+    # same image, plus a shared-secret check in front of clsi (the image itself is unchanged)
+    entrypoint: ["/usr/bin/tini", "--", "/bin/bash", "/opt/cloudleaf/selfhost-entrypoint.sh"]
+    volumes:
+      - ./compiler/entrypoint.sh:/opt/cloudleaf/selfhost-entrypoint.sh:ro
+    # no internet and no published port: only the cloudleaf service can reach it, and it reaches only
+    # cloudleaf (signed /internal/blob/ URLs for images and other binary files)
+    networks: [compile]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health',{headers:{'x-cloudleaf-compile-token':process.env.COMPILE_TOKEN}}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  cloudleaf-data:
+
+networks:
+  default: {}
+  compile:
+    internal: true

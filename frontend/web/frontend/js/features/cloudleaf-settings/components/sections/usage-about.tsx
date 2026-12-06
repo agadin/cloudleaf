@@ -72,7 +72,7 @@ export function UsageSummarySetting() {
 export function UsageAiSetting() {
   const { usage, error } = useAiUsage()
   return (
-    <BlockRow id="usageAi" label="AI (Workers AI)" description="Tokens and estimated cost of inline suggestions, AI edits, fixes and chat.">
+    <BlockRow id="usageAi" label="AI" description="Tokens and estimated cost of inline suggestions, AI edits, fixes and chat.">
       {error ? <div className="text-muted small">Usage unavailable: {error}</div> : usage ? <AiUsageTable usage={usage} /> : <div className="text-muted small">Loading…</div>}
     </BlockRow>
   )

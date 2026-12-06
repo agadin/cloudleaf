@@ -311,10 +311,33 @@ identified as WebKit processes that appeared after launch). Peak of the run, in 
 ## Offline
 
 Works offline: opening and editing every project, file tree operations, uploads, history, folder mirror, and
-**compiling** (native TeX Live or Docker). Needs internet: cloud sync (queued — edits are merged when back
-online), the *Cloud* compile engine, **AI** (Workers AI exists only in the cloud: the local server forwards
-`/api/cloudleaf/ai/*` to the app's loopback AI proxy, which calls the cloud with your stored login; offline you
-get “AI needs an internet connection”), GitHub push/pull and backups.
+**compiling** (native TeX Live or Docker), and AI features set to a **local model** (below). Needs internet: cloud
+sync (queued — edits are merged when back online), the *Cloud* compile engine, **AI on Workers AI** (it exists
+only in the cloud: the local server forwards `/api/cloudleaf/ai/*` to the app's loopback AI proxy, which calls
+the cloud with your stored login; offline you get “AI needs an internet connection”) or on a cloud API
+(OpenAI, Anthropic, …), GitHub push/pull and backups.
+
+## AI providers and local models
+
+By default the app's AI features use Workers AI through your cloud deployment (above). In **Settings → AI →
+Providers** you can instead pick, per feature (inline suggestions, chat, commands), an OpenAI-compatible API
+or Anthropic. The local server then calls that provider **directly** from your Mac — no cloud round trip, and
+with a local model it works offline. Settings and API keys made in the app are stored in the app's local
+database (keys encrypted with a per-install secret); the cloud deployment has its own settings.
+
+Inline suggestions with [Ollama](https://ollama.com):
+
+1. Install Ollama and pull a small code model, e.g. `ollama pull qwen2.5-coder:7b` (or `qwen2.5-coder:1.5b`
+   on 8 GB Macs). Ollama serves an OpenAI-compatible API on `http://localhost:11434/v1`.
+2. Settings → AI → Providers → *Inline suggestions*: Provider **OpenAI-compatible**, Presets → **Ollama
+   (local)**, Model `qwen2.5-coder:7b`, no API key. Click **Test**, then **Save**.
+3. Keep *Chat* and *Commands* on the default (Workers AI via the cloud) or point them at Anthropic/OpenAI
+   with your own key, or at a larger local model.
+
+LM Studio works the same way (start its server; preset **LM Studio (local)**, `http://localhost:1234/v1`,
+model = the identifier LM Studio shows). llama.cpp's `llama-server` serves `http://localhost:8080/v1`.
+Local endpoints are recorded in Usage & costs with cost 0. Reasoning ("thinking") models are slow for
+inline suggestions; prefer a small non-reasoning code model there.
 
 ## Security notes
 

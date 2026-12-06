@@ -556,3 +556,64 @@ body:not([data-theme='light']) .cl-logo-light {
   &:focus-visible { outline: 2px solid var(--bg-accent-01); outline-offset: 1px; }
 }
 .cl-settings-embedded .cl-settings-topbar { height: 52px; padding: 0 var(--spacing-07); }
+
+// Settings → AI → Providers (components/sections/ai-providers.tsx)
+.cl-ai-providers {
+  display: grid;
+  gap: var(--spacing-05);
+}
+
+.cl-ai-provider {
+  padding-bottom: var(--spacing-05);
+  border-bottom: 1px solid var(--border-divider-themed);
+
+  &:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+
+.cl-ai-provider-head {
+  margin-bottom: var(--spacing-03);
+}
+
+.cl-ai-provider-grid {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: var(--spacing-03) var(--spacing-04);
+  align-items: center;
+  max-width: 640px;
+
+  > label {
+    margin: 0;
+    font-size: var(--font-size-02);
+    color: var(--content-secondary-themed);
+  }
+
+  @media (max-width: 576px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cl-ai-provider-url {
+  display: flex;
+  gap: var(--spacing-03);
+  align-items: center;
+
+  > .form-control {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  > .form-select {
+    flex: 0 0 150px;
+  }
+}
+
+.cl-ai-provider-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-03);
+  align-items: center;
+  margin-top: var(--spacing-04);
+}

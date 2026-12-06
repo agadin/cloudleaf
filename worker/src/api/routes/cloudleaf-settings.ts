@@ -8,6 +8,8 @@
  *   GET  /api/cloudleaf/settings/usage               compile/container accounting + estimates
  *   GET  /api/cloudleaf/settings/storage[?refresh=1] R2 bytes summed per user (+ D1 size), cached
  *   GET  /api/cloudleaf/settings/github-links        per-project GitHub link overview
+ *   GET/PUT /api/cloudleaf/settings/ai-providers      AI provider per feature (worker/src/ai/provider-settings.ts)
+ *   POST /api/cloudleaf/settings/ai-providers/test   tiny test request → { ok, latencyMs, error? }
  *
  * Overleaf editor preferences keep using `POST /user/settings` (routes/user.ts); this module only
  * stores the Cloudleaf-specific ones (table `cloudleaf_settings`, migration 0600).
@@ -19,6 +21,7 @@ import { authMode, sourceUrl } from '../../auth/mode'
 import { buildUserSettings, getUserRow, iso, parseJson, spellCheckLanguageOf } from '../db'
 import { jsonBody, router, type C } from '../http'
 import { ApiError } from '../ops'
+import { providerSettingsHandlers } from '../../ai/provider-settings'
 
 export const cloudleafSettingsApp = router()
 
@@ -417,6 +420,10 @@ cloudleafSettingsApp.get('/api/cloudleaf/settings/storage', async c => {
   const refresh = c.req.query('refresh') === '1'
   return c.json(await getStorage(c.env, c.var.user.id, refresh))
 })
+
+cloudleafSettingsApp.get('/api/cloudleaf/settings/ai-providers', providerSettingsHandlers.get)
+cloudleafSettingsApp.put('/api/cloudleaf/settings/ai-providers', providerSettingsHandlers.put)
+cloudleafSettingsApp.post('/api/cloudleaf/settings/ai-providers/test', providerSettingsHandlers.test)
 
 cloudleafSettingsApp.get('/api/cloudleaf/settings/github-links', async c => {
   let links: unknown[] = []

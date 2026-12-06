@@ -1,10 +1,12 @@
 # Cloudleaf
 
-**A self-hosted LaTeX editor on Cloudflare — plus a local-first Mac app.**
+**A self-hosted LaTeX editor for Cloudflare or any Docker host — plus a local-first Mac app.**
 Cloudleaf is a port of the [Overleaf Community Edition](https://github.com/overleaf/overleaf) editor
 (via the [Overleaf Extended CE](https://github.com/yu-i-i/overleaf-cep) fork) to Cloudflare Workers,
-Durable Objects, D1 and R2, with a single on-demand compile container. You deploy it to your own
-Cloudflare account; there are no servers, databases or VMs to run.
+Durable Objects, D1 and R2, with a single on-demand compile container. Deploy it to your own
+Cloudflare account (no servers, databases or VMs to run), or run the same code on any Docker host.
+
+**Documentation:** [the Cloudleaf wiki](https://github.com/agadin/cloudleaf/wiki).
 
 ![The Cloudleaf editor: LaTeX source on the left, the compiled PDF on the right](docs/images/editor.png)
 
@@ -19,8 +21,10 @@ Cloudflare account; there are no servers, databases or VMs to run.
   sleeps when idle; incremental compiles, PDFs kept in R2. Free metric-compatible fonts (Liberation) stand in
   for Arial/Times New Roman/Courier New; the Microsoft core fonts are optional (EULA, see
   [docs/LICENSING.md](docs/LICENSING.md)).
-- **AI assistant** — Workers AI (no third-party API keys): inline completions, chat about your document,
-  commands ("fix this error", "shorten this paragraph"), with a usage/cost view.
+- **AI assistant** — inline completions, chat about your document, commands ("fix this error",
+  "shorten this paragraph"), with a usage/cost view. Runs on Cloudflare Workers AI by default (no
+  third-party keys), or on any OpenAI-compatible API (OpenAI, OpenRouter, Groq, Mistral, or **local models**
+  via Ollama / LM Studio) or Anthropic, chosen per feature in Settings → AI; keys are stored encrypted.
 - **GitHub sync** — push a project to a GitHub repository with a fine-grained personal access token
   (stored encrypted).
 - **Encrypted backups** — all projects backed up to GitHub as AES-256-GCM `.clbak` archives; recover them
@@ -40,6 +44,8 @@ Node.js 20+ and Docker (to build the compile image once).
 
 ```sh
 git clone https://github.com/agadin/cloudleaf && cd cloudleaf
+git clone https://github.com/yu-i-i/overleaf-cep upstream/overleaf-cep
+git -C upstream/overleaf-cep checkout 282bc7c565acfa3647e46e988d026491aaf9d9bf
 npm ci
 (cd frontend && corepack enable && yarn install && yarn build)
 node scripts/setup.mjs          # creates D1/R2, secrets and your private wrangler config, then deploys
@@ -47,6 +53,24 @@ node scripts/setup.mjs          # creates D1/R2, secrets and your private wrangl
 
 **Full guide: [docs/SETUP.md](docs/SETUP.md)** — custom domain, choosing Cloudflare Access or password
 login ([docs/AUTH.md](docs/AUTH.md)), inviting co-authors, local development, updating.
+
+## Self-host anywhere (Docker, no Cloudflare)
+
+The same Cloudleaf (editor, real-time collaboration, history, TeX Live 2025 compiles, sharing, password
+login) runs with Docker Compose on your own server, NAS or VPS. The Worker runs in
+[workerd](https://github.com/cloudflare/workerd), Cloudflare's open-source runtime, and keeps its data on a
+local volume.
+
+```sh
+git clone https://github.com/agadin/cloudleaf && cd cloudleaf
+git clone https://github.com/yu-i-i/overleaf-cep upstream/overleaf-cep
+git -C upstream/overleaf-cep checkout 282bc7c565acfa3647e46e988d026491aaf9d9bf
+cp selfhost/.env.example selfhost/.env   # PUBLIC_URL, SETUP_TOKEN, COMPILE_TOKEN
+docker compose -f selfhost/docker-compose.yml up -d --build
+```
+
+Then open `/setup-admin`. HTTPS proxy, backups, upgrades and sizing: [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md).
+For the AI assistant, choose a provider (an OpenAI-compatible API, a local Ollama, or Anthropic).
 
 ## Mac app
 
@@ -80,7 +104,7 @@ The Mac app is free and compiles locally.
 | Live editing (socket.io 0.9 + ShareJS OT), one Durable Object per project | `worker/src/project-do` |
 | History (history-v1 chunks, diffs, labels, restore) | `worker/src/history` |
 | Compile: CompilerDO → container (TeX Live 2025, clsi) | `worker/src/compiler`, `compiler/` |
-| AI (Workers AI) | `worker/src/ai`, `frontend/cloudleaf-modules/ai` |
+| AI (Workers AI, OpenAI-compatible, Anthropic) | `worker/src/ai`, `frontend/cloudleaf-modules/ai` |
 | GitHub sync · encrypted backups | `worker/src/gitsync` · `worker/src/backup`, `tools/clbak-decrypt.mjs` |
 | Folder/cloud sync API for the Mac app | `worker/src/sync` |
 | Mac app (Tauri 2 + workerd + Rust sync engine + native TeX Live) | `desktop/` |
@@ -89,8 +113,7 @@ The Mac app is free and compiles locally.
 
 ```sh
 npx tsc -p .
-for c in api project-do history gitsync templates pages ai compiler settings backup sync auth; do
-  npx vitest run -c worker/test/$c/vitest.config.mts; done
+for c in worker/test/*/vitest.config.mts; do npx vitest run -c $c; done
 (cd desktop && cargo test --workspace)
 ```
 

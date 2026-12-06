@@ -92,7 +92,7 @@ scan() {
   # secret-looking files by name
   while IFS= read -r f; do
     echo "  LEAK [file] ${f#"$dir"/}"; hits=$((hits + 1))
-  done < <(find "$dir" -path "$dir/.git" -prune -o -path '*/node_modules' -prune -o -type f \( -name '*.p12' -o -name '*.pfx' -o -name '*.pem' -o -name '*.key' -o -name '.dev.vars*' -o -name '.env' -o -name '.env.*' -o -path "$dir/wrangler.jsonc" -o -name 'wrangler.local.jsonc' \) -print)
+  done < <(find "$dir" -path "$dir/.git" -prune -o -path '*/node_modules' -prune -o -type f \( -name '*.p12' -o -name '*.pfx' -o -name '*.pem' -o -name '*.key' -o -name '.dev.vars*' -o -name '.env' -o \( -name '.env.*' ! -name '.env.example' \) -o -path "$dir/wrangler.jsonc" -o -name 'wrangler.local.jsonc' \) -print)
   if [ "$hits" -gt 0 ]; then
     echo "leak scan FAILED: $hits finding(s)"
     return 1

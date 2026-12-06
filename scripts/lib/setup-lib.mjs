@@ -3,7 +3,7 @@
 // No dependencies beyond Node 20+.
 import { randomBytes } from 'node:crypto'
 
-export const SECRET_NAMES = ['SIGNING_KEY', 'GITHUB_TOKEN_KEY', 'BACKUP_KEY_WRAP']
+export const SECRET_NAMES = ['SIGNING_KEY', 'GITHUB_TOKEN_KEY', 'BACKUP_KEY_WRAP', 'AI_KEY_SECRET']
 export const PLACEHOLDER_ACCOUNT = '00000000000000000000000000000000'
 export const PLACEHOLDER_D1 = '00000000-0000-0000-0000-000000000000'
 

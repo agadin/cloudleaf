@@ -1,6 +1,6 @@
 [package]
 name = "cloudleaf-sync"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Two-way folder sync engine for Cloudleaf (used by the desktop app and the cloudleaf-sync CLI)"
 license = "AGPL-3.0-only"

@@ -1,0 +1,21 @@
+# Build context of selfhost/Dockerfile is the repo root; ship only what it needs.
+# Never the deployment's own wrangler.jsonc (account id, routes, fonts opt-in): the image is built from
+# the public template wrangler.example.jsonc.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!wrangler.example.jsonc
+!worker/
+!frontend/
+!desktop/local-server/gen-config.mjs
+!selfhost/
+**/node_modules
+**/.wrangler
+**/.dev.vars
+**/.env
+frontend/.yarn/cache
+frontend/.yarn/install-state.gz
+frontend/web/node_modules
+worker/test
+selfhost/.env

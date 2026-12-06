@@ -11,10 +11,11 @@ import type { AppEnv } from '../contracts'
 import { isObjectId } from '../lib/ids'
 import type { ChatDetailResponse, ChatEvent, ChatListResponse, ChatRequest } from './shared'
 import { AI_BASE } from './shared'
-import { classifyError, streamChat, type StreamChunk } from './ai-client'
+import { classifyError, type StreamChunk } from './ai-client'
 import { cooldown } from './ratelimit'
 import { estimateTokens } from './tokens'
-import { account, checkLimits, handleAiError, modelFor, readJson, userIdOf } from './helpers'
+import { account, aiFor, aiUnavailable, checkLimits, handleAiError, readJson, userIdOf } from './helpers'
+import { upstreamRpmFor } from './provider-config'
 import { buildChatPrompt, buildOutline, chatTitle, extractFileRefs, resolveRefs, type ChatPromptInput } from './chat-prompt'
 import { addMessage, clearProjectChats, createChat, deleteChat, getChat, getMessages, listChats } from './chat-store'
 import { chatProjectSource } from './project-source'
@@ -68,10 +69,14 @@ chatApp.post(`${AI_BASE}/chat`, async c => {
   let chat = body.chatId ? await getChat(db, userId, body.chatId) : null
   if (body.chatId && (!chat || chat.projectId !== body.projectId)) return c.json({ error: 'chat_not_found' }, 404)
 
-  const model = modelFor(c.env, 'chat')
-  const limited = await checkLimits(c, userId, 'chat', model)
+  const res = await aiFor(c, 'chat')
+  if (!res.ai) return aiUnavailable(c, res)
+  const ai = res.ai
+  const { model } = res.resolved
+  const via = { provider: res.resolved.provider, local: res.resolved.local }
+  const limited = await checkLimits(c, userId, 'chat', model, upstreamRpmFor(res.resolved))
   if (limited) {
-    account(c, { userId, model, kind: 'chat', rateLimited: true })
+    account(c, { userId, model, kind: 'chat', rateLimited: true, ...via })
     return limited
   }
 
@@ -96,7 +101,7 @@ chatApp.post(`${AI_BASE}/chat`, async c => {
 
   let chunks: AsyncGenerator<StreamChunk>
   try {
-    chunks = await streamChat(c.env, model, prompt.messages, {
+    chunks = await ai.stream(prompt.messages, {
       maxTokens: prompt.maxTokens,
       temperature: 0.3,
       reasoningEffort: 'low',
@@ -104,7 +109,7 @@ chatApp.post(`${AI_BASE}/chat`, async c => {
       metadata: { kind: 'chat' },
     })
   } catch (err) {
-    return handleAiError(c, classifyError(err), model, userId, 'chat')
+    return handleAiError(c, classifyError(err), model, userId, 'chat', via)
   }
   cooldown.noteSuccess(model)
 
@@ -146,7 +151,7 @@ chatApp.post(`${AI_BASE}/chat`, async c => {
       const text = raw.trim()
       const inputTokens = usage?.inputTokens ?? prompt.promptTokens
       const outputTokens = usage?.outputTokens ?? estimateTokens(raw)
-      account(c, { userId, model, kind: 'chat', request: true, inputTokens, outputTokens, cachedInputTokens: usage?.cachedInputTokens })
+      account(c, { userId, model, kind: 'chat', request: true, inputTokens, outputTokens, cachedInputTokens: usage?.cachedInputTokens, ...via })
       const messageId = await addMessage(db, chatId, {
         role: 'assistant',
         content: text || '(no answer)',
@@ -158,7 +163,7 @@ chatApp.post(`${AI_BASE}/chat`, async c => {
     } catch (err) {
       const e = classifyError(err)
       if (e.status === 429) cooldown.note429(model, e.retryAfter)
-      account(c, { userId, model, kind: 'chat', request: true, inputTokens: prompt.promptTokens, outputTokens: estimateTokens(raw) })
+      account(c, { userId, model, kind: 'chat', request: true, inputTokens: prompt.promptTokens, outputTokens: estimateTokens(raw), ...via })
       if (raw.trim()) {
         await addMessage(db, chatId, { role: 'assistant', content: raw.trim() + '\n\n*(interrupted)*', model }).catch(() => 0)
       }

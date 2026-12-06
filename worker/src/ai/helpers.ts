@@ -6,6 +6,8 @@ import type { AiCallError } from './ai-client'
 import { cooldown, limiter, USER_RPM, type AiKind } from './ratelimit'
 import { getDailySpend, recordUsage, type UsageRecord } from './usage'
 import { UPSTREAM_RPM } from './tokens'
+import type { AiFeature } from './providers'
+import { defaultModel, deploymentProvider, providerFor, type AiResolution } from './provider-config'
 
 export const MAX_BODY_BYTES = 200_000
 
@@ -15,10 +17,25 @@ export function userIdOf(c: Context<AppEnv>): string {
   return user?.id ?? (c.env.DEV_USER_EMAIL || 'local-dev')
 }
 
+/** Provider feature serving a route kind: inline → complete, command + fix → commands, chat → chat. */
+export function featureOf(kind: AiKind): AiFeature {
+  return kind === 'inline' ? 'complete' : kind === 'chat' ? 'chat' : 'commands'
+}
+
+/** Deployment-default model for a kind (no per-user override). Unchanged for Workers AI deployments. */
 export function modelFor(env: Env, kind: AiKind): string {
-  return kind === 'inline'
-    ? env.AI_MODEL_INLINE || '@cf/zai-org/glm-4.7-flash'
-    : env.AI_MODEL_SMART || '@cf/deepseek-ai/deepseek-v4.1-flash-1017'
+  return defaultModel(env, deploymentProvider(env), featureOf(kind))
+}
+
+/** Effective provider (per-user override → deployment default) for the current user and route kind. */
+export function aiFor(c: Context<AppEnv>, kind: AiKind): Promise<AiResolution> {
+  return providerFor(c.env, userIdOf(c), featureOf(kind))
+}
+
+/** JSON error for a disabled / misconfigured feature. */
+export function aiUnavailable(c: Context<AppEnv>, res: AiResolution): Response {
+  const e = res.error ?? { status: 503, code: 'ai_disabled', message: 'AI is not available.' }
+  return c.json({ error: e.code, message: e.message }, e.status as 400)
 }
 
 /** Fire-and-forget accounting that never breaks the response. */
@@ -142,20 +159,27 @@ export async function checkDailyBudget(c: Context<AppEnv>, userId: string, now =
  * Run cooldown + per-minute (in-isolate, fast first gate) + durable daily budget (D1) checks.
  * Returns a 429 Response or null.
  */
-export async function checkLimits(c: Context<AppEnv>, userId: string, kind: AiKind, model: string): Promise<Response | null> {
+export async function checkLimits(c: Context<AppEnv>, userId: string, kind: AiKind, model: string, upstreamRpm?: number): Promise<Response | null> {
   const cd = cooldown.check(model)
   if (!cd.ok) return rateLimited(c, 'upstream', cd.retryAfter)
   const u = limiter.take(`u:${userId}:${kind}`, USER_RPM[kind])
   if (!u.ok) return rateLimited(c, 'user', u.retryAfter)
-  const acct = limiter.take(`m:${model}`, Math.max(1, (UPSTREAM_RPM[model] ?? 20) - 1))
+  const acct = limiter.take(`m:${model}`, Math.max(1, (upstreamRpm ?? UPSTREAM_RPM[model] ?? 20) - 1))
   if (!acct.ok) return rateLimited(c, 'upstream', acct.retryAfter)
   return checkDailyBudget(c, userId)
 }
 
-export function handleAiError(c: Context<AppEnv>, err: AiCallError, model: string, userId: string, kind: AiKind): Response {
+export function handleAiError(
+  c: Context<AppEnv>,
+  err: AiCallError,
+  model: string,
+  userId: string,
+  kind: AiKind,
+  via?: Pick<UsageRecord, 'provider' | 'local'>,
+): Response {
   if (err.status === 429) {
     const secs = cooldown.note429(model, err.retryAfter)
-    account(c, { userId, model, kind, rateLimited: true })
+    account(c, { userId, model, kind, rateLimited: true, ...via })
     return rateLimited(c, 'upstream', secs)
   }
   if (err.status === 499) return new Response(null, { status: 499 })

@@ -38,6 +38,7 @@ import {
   StopOnFirstErrorSetting,
   TexLiveSetting,
 } from './components/sections/compiler-ai-projects'
+import { AiProvidersSetting } from './components/sections/ai-providers'
 import { BackupsSetting, GitHubAccountSetting, GitHubProjectsSetting } from './components/sections/github-backups'
 import { SHORTCUT_GROUPS, ShortcutGroupBlock } from './components/sections/shortcuts'
 import {
@@ -63,7 +64,7 @@ export const CATEGORIES: CategoryDef[] = [
   { id: 'appearance', title: 'Appearance', icon: 'palette', description: 'Theme, editor colours, fonts and the PDF viewer.', keywords: ['look', 'display'] },
   { id: 'editor', title: 'Editor', icon: 'edit_note', description: 'How the code editor behaves while you type.', keywords: ['typing', 'code'] },
   { id: 'compiler', title: 'Compiler', icon: 'build', description: 'Compiler defaults and the compile container.', keywords: ['latex', 'pdf', 'build'] },
-  { id: 'ai', title: 'AI', icon: 'auto_awesome', description: 'Cloudleaf AI: inline suggestions, AI edits and chat.', keywords: ['assistant', 'workers ai', 'llm'] },
+  { id: 'ai', title: 'AI', icon: 'auto_awesome', description: 'Cloudleaf AI: inline suggestions, AI edits and chat.', keywords: ['assistant', 'workers ai', 'llm', 'openai', 'anthropic', 'ollama'] },
   { id: 'github', title: 'GitHub', icon: 'commit', description: 'Push projects to GitHub repositories.', keywords: ['git', 'sync', 'repository'] },
   { id: 'backups', title: 'Backups', icon: 'backup', description: 'Encrypted backups of all your projects.', keywords: ['restore', 'archive', 'encryption'] },
   { id: 'projects', title: 'Projects', icon: 'folder', description: 'Defaults for new projects.', keywords: ['new project', 'dashboard'] },
@@ -108,7 +109,8 @@ const ALL_SETTINGS: SettingDef[] = [
   { id: 'stopOnFirstErrorDefault', category: 'compiler', label: 'Stop on first error by default', description: 'Stop compiling at the first error', keywords: ['halt', 'errors'], render: () => <StopOnFirstErrorSetting /> },
   // AI
   { id: 'aiInlineMode', category: 'ai', label: 'Inline suggestions', description: 'Ghost-text completions: Off, Code & math, Everywhere', keywords: ['autocomplete', 'copilot', 'ghost text', 'completion'], render: () => <AiInlineModeSetting /> },
-  { id: 'aiModels', category: 'ai', label: 'Models', description: 'Workers AI models in use', keywords: ['model', 'llm', 'deepseek', 'glm'], render: () => <AiModelsSetting /> },
+  { id: 'aiProviders', category: 'ai', label: 'Providers', description: 'AI service per feature: Workers AI, OpenAI-compatible (incl. Ollama, LM Studio) or Anthropic', keywords: ['provider', 'openai', 'anthropic', 'claude', 'ollama', 'lm studio', 'openrouter', 'groq', 'api key', 'local model', 'base url'], render: () => <AiProvidersSetting /> },
+  { id: 'aiModels', category: 'ai', label: 'Deployment models', description: 'Default models set by the deployment', keywords: ['model', 'llm', 'deepseek', 'glm'], render: () => <AiModelsSetting /> },
   { id: 'aiUsage', category: 'ai', label: 'AI usage', description: 'Tokens and estimated cost today and this month', keywords: ['usage', 'tokens', 'cost', 'meter', '$'], render: () => <AiUsageSetting /> },
   // GitHub
   { id: 'githubAccount', category: 'github', label: 'GitHub account', description: 'Link or unlink a personal access token', keywords: ['token', 'pat', 'link', 'unlink', 'git'], render: () => <GitHubAccountSetting /> },
@@ -129,7 +131,7 @@ const ALL_SETTINGS: SettingDef[] = [
   })),
   // Usage & costs
   { id: 'usageSummary', category: 'usage', label: 'Estimated costs', description: 'Today and this month', keywords: ['cost', 'price', 'billing', '$', 'dollars'], render: () => <UsageSummarySetting /> },
-  { id: 'usageAi', category: 'usage', label: 'AI usage', description: 'Workers AI tokens and cost', keywords: ['tokens', 'requests'], render: () => <UsageAiSetting /> },
+  { id: 'usageAi', category: 'usage', label: 'AI usage', description: 'AI tokens and cost per provider', keywords: ['tokens', 'requests'], render: () => <UsageAiSetting /> },
   { id: 'usageCompile', category: 'usage', label: 'Compile container', description: 'Compile time, cold starts and estimated container cost', keywords: ['container', 'cpu', 'memory', 'compiles'], render: () => <UsageCompileSetting /> },
   { id: 'usageStorage', category: 'usage', label: 'Storage', description: 'R2 files and D1 database size', keywords: ['r2', 'd1', 'disk', 'space', 'bytes', 'size'], render: () => <UsageStorageSetting /> },
   // About

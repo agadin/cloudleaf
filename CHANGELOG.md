@@ -3,6 +3,16 @@
 All notable changes to Cloudleaf. Versions follow [Semantic Versioning](https://semver.org); the Mac app
 and the server share one version number.
 
+## [0.2.0] — 2026-12-06
+
+### Added
+- AI providers: besides Workers AI (still the default), any OpenAI-compatible API (OpenAI, OpenRouter,
+  Groq, Mistral, local Ollama / LM Studio) and Anthropic, chosen per feature (autocomplete, chat, commands);
+  per-user API keys encrypted (AES-256-GCM); "Test" button; usage and cost per provider and model.
+  In the Mac app a local model (Ollama, LM Studio) works offline.
+- Self-hosting with Docker Compose (`selfhost/`, docs/SELF_HOSTING.md): the same Worker in workerd with
+  on-disk D1/R2/Durable Objects, a private compile service, password login; no Cloudflare account needed.
+
 ## [0.1.0] — 2026-12-06
 
 First public release.

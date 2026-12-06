@@ -37,7 +37,7 @@ What it does, in order (each step is idempotent, so re-running is safe):
 3. Writes **`wrangler.jsonc`** from `wrangler.example.jsonc` with your account id, database id, domain,
    auth mode and origin. This file is gitignored: it is *your* deployment config. Keep a private copy.
    An existing `wrangler.jsonc` is only replaced with `--force`.
-4. Generates `SIGNING_KEY`, `GITHUB_TOKEN_KEY` and `BACKUP_KEY_WRAP` and stores them with
+4. Generates `SIGNING_KEY`, `GITHUB_TOKEN_KEY`, `BACKUP_KEY_WRAP` and `AI_KEY_SECRET` and stores them with
    `wrangler secret put` (piped on stdin; never printed or written to disk). Secrets that already exist are
    **kept**: rotating `GITHUB_TOKEN_KEY` or `BACKUP_KEY_WRAP` would make stored GitHub tokens and backup
    keys unreadable. In password mode it also sets a fresh one-time `SETUP_TOKEN` and prints it.
@@ -76,13 +76,68 @@ The custom domain is attached on deploy (`routes` with `custom_domain: true`; th
 account). The first deploy builds and pushes the compile image (a few GB; takes a while). Later deploys
 reuse it unless `compiler/` changes.
 
+## AI providers
+
+The AI assistant (inline suggestions, chat, commands such as "Fix with AI") can run on:
+
+| Provider | `AI_PROVIDER` | Notes |
+|---|---|---|
+| Cloudflare Workers AI | `workers-ai` | Default when the `ai` binding exists. No API key; billed to your Cloudflare account. |
+| Any OpenAI-compatible Chat Completions API | `openai` | OpenAI, OpenRouter, Groq, Together, Mistral, and local servers: Ollama (`http://localhost:11434/v1`), LM Studio (`http://localhost:1234/v1`), llama.cpp `llama-server`. Streaming via SSE; API key optional. |
+| Anthropic Messages API | `anthropic` | `https://api.anthropic.com/v1`; defaults `claude-haiku-5-5` (inline) and `claude-sonnet-5-5` (chat, commands). |
+| Off | `none` | AI features answer "AI is turned off"; inline suggestions stay empty. |
+
+If you set nothing, nothing changes: with the `ai` binding the deployment uses Workers AI with
+`AI_MODEL_INLINE` / `AI_MODEL_SMART` exactly as before; without it AI is off.
+
+Deployment defaults (wrangler vars, see `wrangler.example.jsonc`):
+
+- `AI_PROVIDER`, `AI_BASE_URL` (for `openai`/`anthropic`), `AI_MODEL_COMPLETE`, `AI_MODEL_CHAT`, `AI_MODEL_COMMANDS`.
+- Secret `AI_API_KEY`: the key of `AI_PROVIDER`. It is only ever sent to the deployment's own endpoint, never to a
+  base URL a user typed in.
+- Secret `AI_KEY_SECRET` (`scripts/setup.mjs` creates it; by hand: any 32+ random characters, e.g. `openssl rand -hex 32`): enables per-user API keys,
+  stored AES-256-GCM-encrypted in D1 with a key derived from it (HKDF). Without it users can still pick
+  providers that need no key (local servers) or use the deployment key. Keys are write-only: Settings shows
+  only the last 4 characters. Changing `AI_KEY_SECRET` invalidates stored keys (users re-enter them).
+- `AI_ALLOW_CUSTOM_ENDPOINTS=1`: lets every user enter any `http(s)` base URL. Otherwise only admins can
+  (password mode: the instance admin; Access mode: every Access user, since all are trusted owners), and
+  everyone else is limited to the deployment's `AI_BASE_URL` and the official URLs of OpenAI, OpenRouter,
+  Groq, Together, Mistral and Anthropic. Other URL schemes are always rejected.
+
+Example, Anthropic for everything:
+
+```sh
+npx wrangler secret put AI_API_KEY        # your Anthropic key
+# wrangler.jsonc vars: "AI_PROVIDER": "anthropic"
+```
+
+Example, OpenRouter with per-user keys:
+
+```sh
+npx wrangler secret put AI_KEY_SECRET     # random, 32+ chars (already set if you used scripts/setup.mjs)
+# vars: "AI_PROVIDER": "openai", "AI_BASE_URL": "https://openrouter.ai/api/v1", "AI_MODEL_CHAT": "anthropic/claude-sonnet-5-5", ...
+```
+
+Per user and per feature, **Settings → AI → Providers** overrides the provider, base URL (with presets),
+model and API key, and has a **Test** button (one tiny request; shows the latency or the provider's error).
+E.g. a local Ollama model for inline suggestions and Anthropic for chat. A cloud deployment cannot reach
+`localhost` on your laptop; local models are for the Mac app (docs/DESKTOP.md) or a self-hosted endpoint
+reachable from Cloudflare.
+
+Usage & costs records the provider and model of each call. Workers AI cost is estimated from its price
+table as before; OpenAI/Anthropic costs come from the small editable table `PROVIDER_MODEL_PRICES` in
+`worker/src/ai/tokens.ts` (a model not listed there is counted in tokens and its cost shows "—"); local
+endpoints cost 0. Rate limiting and the daily budget caps apply to every provider. Run the D1 migrations
+(`1300_ai_providers.sql`) when updating.
+
 ## Costs
 
 - Workers Paid: $5/month base, including generous Workers, Durable Objects and D1 usage.
 - Compile container (1 vCPU / 3 GiB): billed only while awake; it sleeps after the idle timeout
   (Settings → Compiler). Each wake costs a fraction of a cent and light use stays mostly inside the
   included allowance.
-- Workers AI: pay per use, roughly 3–8¢ per hour of active AI use (Settings → Usage & costs).
+- Workers AI: pay per use, roughly 3–8¢ per hour of active AI use (Settings → Usage & costs). With
+  another AI provider you pay that provider instead (see "AI providers").
 - D1, R2 and Durable Object storage: cents for personal use.
 
 ## Updating

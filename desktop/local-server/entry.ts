@@ -8,9 +8,13 @@
  *     (/__cl_bootstrap/<token>/<path> → Set-Cookie cl_local, 303 to /<path>); the app's Rust clients send
  *     it as the `x-cloudleaf-local` header. Only the HMAC-signed /internal/blob/ URLs (used by the compile
  *     backends) are exempt — their handler verifies the signature.
- *  2. AI — Workers AI only exists in the cloud: /api/cloudleaf/ai/* is forwarded to the desktop app's
- *     AI proxy (CLOUD_AI_PROXY, loopback), which adds the user's stored cloud login and calls the
- *     cloud. Offline → a clear "AI needs an internet connection" error.
+ *  2. AI — Workers AI only exists in the cloud: /api/cloudleaf/ai/* for a feature whose provider is
+ *     Workers AI (the default) is forwarded to the desktop app's AI proxy (CLOUD_AI_PROXY, loopback),
+ *     which adds the user's stored cloud login and calls the cloud. Offline → a clear "AI needs an
+ *     internet connection" error. A feature set to an OpenAI-compatible or Anthropic provider in
+ *     Settings → AI (e.g. Ollama on localhost) is served by this local Worker, which calls that provider
+ *     directly — so local-model autocomplete works offline. Per-user API keys are encrypted with
+ *     AI_KEY_SECRET, derived here from the per-install GITHUB_TOKEN_KEY when the app does not set one.
  *  3. Compiles — there is no Cloudflare container on a laptop. CompilerDO keeps all its logic
  *     (CompilerCore: sync state, incremental compiles, R2 persistence of PDFs) but its container is an
  *     adapter that forwards the container's HTTP API (clsi on :8080) to the app's compile runner
@@ -24,6 +28,8 @@ import { csrfTokenFor } from '../../worker/src/api/auth'
 import { CompilerDO as ProductionCompilerDO } from '../../worker/src/compiler'
 import { CompilerCore, type ContainerLike } from '../../worker/src/compiler/core'
 import { ProjectDO as ProductionProjectDO, GitSyncDO as ProductionGitSyncDO, BackupDO as ProductionBackupDO } from '../../worker/src/index'
+import { loadUserAiConfig, resolveFeature } from '../../worker/src/ai/provider-config'
+import type { AiFeature } from '../../worker/src/ai/providers'
 export { CompilerBlobGateway } from '../../worker/src/index'
 
 /**
@@ -36,6 +42,10 @@ function cleanEnv<E extends object>(env: E): E {
   for (const k of Object.keys(env)) {
     const v = (env as Record<string, unknown>)[k]
     out[k] = typeof v === 'string' ? v.trimEnd() : v
+  }
+  // per-user AI keys: a stable per-install secret (HKDF in worker/src/ai/key-crypto.ts separates the keys)
+  if (!out.AI_KEY_SECRET && typeof out.GITHUB_TOKEN_KEY === 'string' && out.GITHUB_TOKEN_KEY.length >= 16) {
+    out.AI_KEY_SECRET = `local-ai-keys:${out.GITHUB_TOKEN_KEY}`
   }
   return out as E
 }
@@ -182,6 +192,29 @@ function bootstrap(req: Request, env: LocalEnv): Response {
 const offline = (message: string, status = 503) =>
   new Response(JSON.stringify({ error: 'ai_unavailable', message }), { status, headers: { 'content-type': 'application/json' } })
 
+/** Provider feature behind an AI route (null = usage: local whenever any feature runs locally). */
+function aiFeatureOf(path: string): AiFeature | null {
+  const rest = path.slice('/api/cloudleaf/ai/'.length)
+  if (rest.startsWith('complete')) return 'complete'
+  if (rest.startsWith('chat')) return 'chat' // /chat and /chats…
+  if (rest.startsWith('usage')) return null
+  return 'commands' // /command, /fix-error
+}
+
+/** True when the request's AI feature is configured for a direct (openai/anthropic) or no provider. */
+async function aiServedLocally(path: string, env: LocalEnv): Promise<boolean> {
+  try {
+    const user = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind((env.DEV_USER_EMAIL ?? '').toLowerCase()).first<{ id: string }>()
+    if (!user) return false
+    const cfg = await loadUserAiConfig(env.DB, user.id)
+    const feature = aiFeatureOf(path)
+    const features: AiFeature[] = feature ? [feature] : ['complete', 'chat', 'commands']
+    return features.some(f => resolveFeature(env, f, cfg).provider !== 'workers-ai')
+  } catch {
+    return false
+  }
+}
+
 async function proxyAi(req: Request, env: LocalEnv): Promise<Response> {
   const url = new URL(req.url)
   // same-origin only (the editor page); a CSRF token is required for writes, as on the real server
@@ -218,7 +251,7 @@ export default {
     // signed, expiring blob URLs (compile backends incl. the Docker container): verified by their handler
     const signedBlob = path.startsWith('/internal/blob/') && (req.method === 'GET' || req.method === 'HEAD')
     if (!signedBlob && !peerAuthenticated(req, env)) return new Response('Forbidden: not the Cloudleaf app', { status: 403 })
-    if (path.startsWith('/api/cloudleaf/ai/') && env.CLOUD_AI_PROXY) return proxyAi(req, env)
+    if (path.startsWith('/api/cloudleaf/ai/') && env.CLOUD_AI_PROXY && !(await aiServedLocally(path, env))) return proxyAi(req, env)
     return worker.fetch(req, env, ctx)
   },
 } satisfies ExportedHandler<LocalEnv>
