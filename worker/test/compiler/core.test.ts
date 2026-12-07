@@ -294,6 +294,28 @@ describe('CompilerCore outputs, sync, cache', () => {
     expect(paths[1]).toBe(`GET /project/${PID}/sync/code?file=main.tex&line=3&column=0`)
   })
 
+  it('stores the fingerprint of a successful build and replays it from R2 without the container', async () => {
+    const { container, core, settle } = setup(clsiHandler())
+    await core.compile(PID, request(), { fingerprint: 'fp-1' })
+    await settle()
+    const startsBefore = container.starts
+    const hit = await core.cachedBuild(PID, 'fp-1')
+    expect(hit?.fresh).toBe(true)
+    expect(hit?.response.outputFiles.map(f => f.path)).toEqual(['output.pdf', 'output.log']) // only files kept in R2
+    expect(hit?.response.outputFilesArchive).toBeNull()
+    expect((await core.cachedBuild(PID, 'fp-2'))?.fresh).toBe(false) // changed project: stale, still shown
+    expect(container.starts).toBe(startsBefore)
+    await core.clearCache(PID) // "Recompile from scratch" invalidates it
+    expect((await core.cachedBuild(PID, 'fp-1'))?.fresh).toBe(false)
+  })
+
+  it('does not offer failed builds or builds without a fingerprint for reuse', async () => {
+    const { core, settle } = setup(clsiHandler())
+    await core.compile(PID, request())
+    await settle()
+    expect(await core.cachedBuild(PID, 'anything')).toBeNull()
+  })
+
   it('clearCache deletes the R2 aux snapshot and the compile dir', async () => {
     const { container, bucket, core } = setup(clsiHandler())
     await bucket.put(R2Keys.compileAuxCache(PID), 'TAR')

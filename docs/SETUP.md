@@ -153,6 +153,10 @@ Read `CHANGELOG.md` first; new configuration keys appear in `wrangler.example.js
 your `wrangler.jsonc` (or re-run `node scripts/setup.mjs --force`, which re-renders it from the template
 and keeps your resources and secrets; check the Access vars afterwards).
 
+The compile Durable Object keeps running the previous version while its container is awake: changes to
+compiling take effect once the container has slept (the idle timeout in Settings → Compiler, default 5
+minutes, after the last compile). Until then the editor simply compiles as before.
+
 ## Backups and restore
 
 - Settings → Backups: encrypted (AES-256-GCM) backups of all projects to a GitHub repository, on a

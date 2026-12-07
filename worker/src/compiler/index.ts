@@ -4,7 +4,7 @@
  */
 import { DurableObject } from 'cloudflare:workers'
 import type { Env, ObjectId } from '../contracts'
-import type { ClsiCompileRequest } from './clsi'
+import type { ClsiCompileRequest, FrontendCompileResponse } from './clsi'
 import { CompilerCore, ContainerUnavailableError, type CompileOptions, type CompileResult, type ContainerLike, type LastBuild } from './core'
 
 export const COMPILER_DO_NAME = 'compiler'
@@ -40,6 +40,9 @@ export class CompilerDO extends DurableObject<Env> {
   }
   lastBuild(projectId: ObjectId): Promise<LastBuild | undefined> {
     return this.core.lastBuild(projectId)
+  }
+  cachedBuild(projectId: ObjectId, fingerprint: string): Promise<{ response: FrontendCompileResponse; fresh: boolean } | null> {
+    return this.core.cachedBuild(projectId, fingerprint)
   }
   /** Pre-warm (e.g. when a project is opened). Fire-and-forget from callers. */
   async warm(): Promise<void> {

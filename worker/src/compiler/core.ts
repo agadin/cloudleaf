@@ -60,6 +60,9 @@ export interface CoreDeps {
 export interface CompileOptions {
   /** Container inactivity timeout to apply (ms); default = deps.idleMs (COMPILER_IDLE_MS). */
   idleMs?: number
+  /** compileFingerprint() of the request: stored with a successful build so an unchanged project can
+   *  reuse it (cachedBuild) without starting the container. */
+  fingerprint?: string
 }
 
 export interface LastBuild {
@@ -68,6 +71,10 @@ export interface LastBuild {
   files: string[]
   status: string
   at: number
+  /** Fingerprint of the sources/options this build was made from (successful builds only). */
+  fingerprint?: string
+  /** The compile response, limited to the files kept in R2 (replayed by cachedBuild). */
+  response?: FrontendCompileResponse
 }
 
 export interface CompileResult {
@@ -282,12 +289,12 @@ export class CompilerCore {
     } else {
       this.synced.delete(projectId)
     }
-    if (response.buildId && response.outputFiles.length > 0) this.background(this.persist(projectId, response))
+    if (response.buildId && response.outputFiles.length > 0) this.background(this.persist(projectId, response, opts.fingerprint))
     return { httpStatus: 200, response, meta: { fresh, syncType, retried, auxRestored } }
   }
 
   /** Copy last PDF/log/synctex to R2 and snapshot aux files, then drop the previous build's copies. */
-  async persist(projectId: ObjectId, response: FrontendCompileResponse): Promise<void> {
+  async persist(projectId: ObjectId, response: FrontendCompileResponse, fingerprint?: string): Promise<void> {
     const buildId = response.buildId!
     const files: string[] = []
     for (const f of response.outputFiles) {
@@ -301,7 +308,12 @@ export class CompilerCore {
       files.push(f.path)
     }
     const prev = await this.deps.storage.get<LastBuild>(lastKey(projectId))
-    await this.deps.storage.put<LastBuild>(lastKey(projectId), { buildId, files, status: response.status, at: Date.now() })
+    const last: LastBuild = { buildId, files, status: response.status, at: Date.now() }
+    if (response.status === 'success' && fingerprint && files.includes('output.pdf')) {
+      last.fingerprint = fingerprint
+      last.response = { ...response, outputFiles: response.outputFiles.filter(f => files.includes(f.path)), outputFilesArchive: null }
+    }
+    await this.deps.storage.put<LastBuild>(lastKey(projectId), last)
     if (prev && prev.buildId !== buildId) {
       await Promise.all(prev.files.map(f => this.deps.bucket.delete(R2Keys.compileOutput(projectId, prev.buildId, f))))
     }
@@ -321,6 +333,13 @@ export class CompilerCore {
 
   lastBuild(projectId: ObjectId): Promise<LastBuild | undefined> {
     return this.deps.storage.get<LastBuild>(lastKey(projectId))
+  }
+
+  /** The last successful build (served from R2, no container), and whether it matches `fingerprint`. */
+  async cachedBuild(projectId: ObjectId, fingerprint: string): Promise<{ response: FrontendCompileResponse; fresh: boolean } | null> {
+    const last = await this.deps.storage.get<LastBuild>(lastKey(projectId))
+    if (!last?.response || last.status !== 'success' || !last.files.includes('output.pdf')) return null
+    return { response: last.response, fresh: !!last.fingerprint && last.fingerprint === fingerprint }
   }
 
   /** Output file from the container if it is running (never starts it). null → caller falls back to R2. */
@@ -353,6 +372,9 @@ export class CompilerCore {
 
   async clearCache(projectId: ObjectId): Promise<void> {
     this.synced.delete(projectId)
+    // "Recompile from scratch": the next compile must really run
+    const last = await this.deps.storage.get<LastBuild>(lastKey(projectId))
+    if (last?.fingerprint) await this.deps.storage.put<LastBuild>(lastKey(projectId), { ...last, fingerprint: undefined })
     this.auxOffered.add(projectId) // don't resurrect the deleted snapshot on this instance
     await this.deps.bucket.delete(R2Keys.compileAuxCache(projectId))
     if (!this.deps.container.running) return

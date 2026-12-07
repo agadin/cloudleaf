@@ -149,6 +149,23 @@ export default class DocumentCompiler {
         editorId: EDITOR_SESSION_ID,
       }
 
+      // Cloudleaf: on open, show the last PDF straight from storage (no compile container start). If the
+      // project is unchanged since that build we are done; otherwise it stays visible while we recompile.
+      if (options.isAutoCompileOnLoad) {
+        const last = await postJSON(`/project/${this.projectId}/compile/last`, {
+          body,
+          signal: this.signal,
+        }).catch(() => null)
+        if (last?.status === 'ok' && last.response) {
+          const cached: CompileResponseData = last.response
+          cached.options = { ...options, rootResourcePath }
+          cached.rootDocId = rootDocId
+          this.setError(undefined)
+          this.setData(cached)
+          if (last.fresh) return
+        }
+      }
+
       const data: CompileResponseData = await postJSON(
         `/project/${this.projectId}/compile?${params}`,
         { body, signal: this.signal }

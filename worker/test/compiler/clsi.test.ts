@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { computeSyncState, isSafeOutputPath, isSafeRelPath, resolveRootResourcePath, toFrontendResponse, toIncremental } from '../../src/compiler/clsi'
+import { compileFingerprint, computeSyncState, isSafeOutputPath, isSafeRelPath, resolveRootResourcePath, toFrontendResponse, toIncremental } from '../../src/compiler/clsi'
 import { isAuxPath } from '../../../compiler/agent/agent.mjs'
 import type { ProjectEntity } from '../../src/contracts'
+import type { ClsiCompileRequest } from '../../src/compiler/clsi'
 
 const e = (id: string, type: ProjectEntity['type'], path: string, hash?: string): ProjectEntity => ({
   id,
@@ -73,5 +74,35 @@ describe('aux agent allow-list', () => {
       expect(isAuxPath(p), p).toBe(true)
     for (const p of ['output.pdf', 'output.log', 'main.tex', 'img.png', '../output.aux', '/etc/output.aux', '.project-sync-state', 'a/../output.aux'])
       expect(isAuxPath(p), p).toBe(false)
+  })
+})
+
+describe('compileFingerprint', () => {
+  const base = (url: string, content = 'x', opts: Record<string, unknown> = {}): ClsiCompileRequest => ({
+    compile: {
+      rootResourcePath: 'main.tex',
+      options: { compiler: 'pdflatex', timeout: 240, draft: false, stopOnFirstError: false, flags: [], syncType: 'full', syncState: 's', editorId: 'a', ...opts },
+      resources: [
+        { path: 'main.tex', content },
+        { path: 'img.png', url, modified: 1 },
+      ],
+    },
+  })
+  it('ignores volatile parts (blob URL signature, timeout, sync type, editor) and resource order', async () => {
+    const a = await compileFingerprint(base('http://b/internal/blob/aa?exp=1&sig=1'))
+    const b = base('http://b/internal/blob/aa?exp=9&sig=9', 'x', { timeout: 60, syncType: 'incremental', editorId: 'b' })
+    b.compile.resources.reverse()
+    expect(await compileFingerprint(b)).toBe(a)
+    expect(a).toMatch(/^[0-9a-f]{64}$/)
+  })
+  it('changes with doc text, binary content, root file and output options', async () => {
+    const a = await compileFingerprint(base('http://b/internal/blob/aa?sig=1'))
+    expect(await compileFingerprint(base('http://b/internal/blob/aa?sig=1', 'y'))).not.toBe(a)
+    expect(await compileFingerprint(base('http://b/internal/blob/bb?sig=1'))).not.toBe(a)
+    expect(await compileFingerprint(base('http://b/internal/blob/aa?sig=1', 'x', { compiler: 'xelatex' }))).not.toBe(a)
+    expect(await compileFingerprint(base('http://b/internal/blob/aa?sig=1', 'x', { draft: true }))).not.toBe(a)
+    const r = base('http://b/internal/blob/aa?sig=1')
+    r.compile.rootResourcePath = 'other.tex'
+    expect(await compileFingerprint(r)).not.toBe(a)
   })
 })

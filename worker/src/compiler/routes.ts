@@ -10,6 +10,7 @@ import { projectDO } from '../api/do'
 import {
   BLOB_HOST,
   buildClsiRequest,
+  compileFingerprint,
   contentTypeFor,
   isCompiler,
   isSafeOutputPath,
@@ -17,6 +18,7 @@ import {
   resolveRootResourcePath,
   type ClsiCompileRequest,
   type Compiler,
+  type FrontendCompileResponse,
 } from './clsi'
 import type { CompileOptions, CompileResult, LastBuild } from './core'
 import { compilePrefsFor, recordCompileUsage } from '../api/routes/cloudleaf-settings'
@@ -33,6 +35,7 @@ export interface CompilerStub {
   stop(projectId: ObjectId): Promise<void>
   clearCache(projectId: ObjectId): Promise<void>
   lastBuild(projectId: ObjectId): Promise<LastBuild | undefined>
+  cachedBuild(projectId: ObjectId, fingerprint: string): Promise<{ response: FrontendCompileResponse; fresh: boolean } | null>
   fetch(request: Request): Promise<Response>
 }
 export interface CompileDeps {
@@ -226,15 +229,45 @@ compileApp.post('/project/:id/compile', async c => {
   if ('problem' in built) {
     return c.json({ status: 'validation-problems', validationProblems: built.problem, outputFiles: [], compileGroup: 'standard', outputUrlPrefix: '' })
   }
+  const fingerprint = await compileFingerprint(built.request)
+  // Automatic compile (on open / after edits) of an unchanged project: replay the last successful build from
+  // R2 without starting the container. "Recompile" (manual) always runs TeX.
+  if (c.req.query('auto_compile') === 'true') {
+    const cached = await deps.compiler(c.env).cachedBuild(project.id, fingerprint).catch(() => null)
+    if (cached?.fresh) {
+      const { buildId: _b, ...response } = cached.response
+      return c.json({ ...response, fromCache: true }, 200)
+    }
+  }
   const prefs = await deps.compilePrefs(c.env, c.var.user?.id)
   built.request.compile.options.timeout = prefs.timeoutS
   const started = Date.now()
-  const result = await deps.compiler(c.env).compile(project.id, built.request, { idleMs: prefs.idleMs })
+  const result = await deps.compiler(c.env).compile(project.id, built.request, { idleMs: prefs.idleMs, fingerprint })
   if (c.var.user && result.response.status !== 'unavailable') {
     await deps.recordCompile(c.env, { userId: c.var.user.id, ms: Date.now() - started, coldStart: result.meta.fresh, idleMs: prefs.idleMs })
   }
   const { buildId: _buildId, ...response } = result.response
   return c.json(response, 200)
+})
+
+// The last successful build, for showing the PDF at once when a project is opened (no container start).
+// fresh = the project has not changed since; otherwise the editor shows it while it recompiles.
+compileApp.post('/project/:id/compile/last', async c => {
+  const project = await loadProject(c)
+  if (project instanceof Response) return project
+  const body = ((await c.req.json().catch(() => ({}))) ?? {}) as CompileRequestBody & Record<string, unknown>
+  const built = await buildRequestFor(c, project, body, c.req.query('file_line_errors') !== undefined)
+  if ('problem' in built) return c.json({ status: 'none' })
+  let cached: Awaited<ReturnType<CompilerStub['cachedBuild']>> = null
+  try {
+    cached = await deps.compiler(c.env).cachedBuild(project.id, await compileFingerprint(built.request))
+  } catch (err) {
+    console.warn('compile/last: cachedBuild failed:', err instanceof Error ? err.message : String(err))
+    return c.json({ status: 'none', reason: 'unavailable' })
+  }
+  if (!cached) return c.json({ status: 'none' })
+  const { buildId: _b, ...response } = cached.response
+  return c.json({ status: 'ok', fresh: cached.fresh, response: { ...response, fromCache: true } })
 })
 
 compileApp.post('/project/:id/compile/stop', async c => {

@@ -3,6 +3,14 @@
 All notable changes to Cloudleaf. Versions follow [Semantic Versioning](https://semver.org); the Mac app
 and the server share one version number.
 
+## [Unreleased]
+
+### Added
+- Instant PDF on open: the last successful PDF is shown straight away from storage. If the project has not
+  changed since (same sources and compile options), no compile runs and the compile container is not started;
+  otherwise the old PDF stays visible while it recompiles. "Recompile" always runs TeX, and "Recompile from
+  scratch" discards the saved build.
+
 ## [0.2.0] — 2026-12-06
 
 ### Added

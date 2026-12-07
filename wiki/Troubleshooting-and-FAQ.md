@@ -38,8 +38,8 @@ Settings → Account → Users.
 ## Compiling
 
 **The first compile after a while takes longer (Cloudflare).** The compile container starts on demand and sleeps
-after the idle timeout (Settings → Compiler). A compile waits for it to start; opening a project already starts
-warming it.
+after the idle timeout (Settings → Compiler). A compile waits for it to start. Opening a project shows its last
+PDF at once from storage; only if the project changed since does a compile (and possibly a container start) follow.
 
 **Compiles report "unavailable" in local development.** `npx wrangler dev --enable-containers=false` runs without
 the compile container. Start Docker and drop the flag to compile.

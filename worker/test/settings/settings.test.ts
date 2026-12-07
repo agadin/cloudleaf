@@ -148,6 +148,9 @@ class FakeStub implements CompilerStub {
     }
   }
   async stop() {}
+  async cachedBuild() {
+    return null
+  }
   async clearCache() {}
   async lastBuild() {
     return undefined
@@ -181,7 +184,7 @@ describe('compile settings wiring', () => {
         expect(r.status).toBe(200)
       }
       expect(stub.calls[0].req.compile.options.timeout).toBe(90)
-      expect(stub.calls[0].opts).toEqual({ idleMs: 900000 })
+      expect(stub.calls[0].opts).toEqual({ idleMs: 900000, fingerprint: expect.stringMatching(/^[0-9a-f]{64}$/) })
     } finally {
       setCompileDeps()
     }

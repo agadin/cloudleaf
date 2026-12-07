@@ -272,3 +272,21 @@ export const contentTypeFor = (file: string) =>
         : file.endsWith('.zip')
           ? 'application/zip'
           : 'application/octet-stream'
+
+/**
+ * Identifies what a compile would produce: every source (doc text, binary file content hash, path) and
+ * the options that change the output. Volatile parts (signed blob-URL signatures/expiry, the per-user
+ * timeout, incremental/full sync flags) are left out, so the same project content always gives the same
+ * fingerprint. Used to reuse the last PDF for an unchanged project without starting the container.
+ */
+export async function compileFingerprint(req: ClsiCompileRequest): Promise<string> {
+  const o = req.compile.options as unknown as Record<string, unknown>
+  const opts: Record<string, unknown> = {}
+  for (const k of ['compiler', 'draft', 'stopOnFirstError', 'check', 'imageName', 'flags', 'enablePdfCaching']) opts[k] = o[k] ?? null
+  const resources = req.compile.resources
+    .map(r => [r.path, r.content !== undefined ? `c:${r.content}` : `u:${(r.url ?? '').split('?')[0]}`])
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+  const text = JSON.stringify({ v: 1, root: req.compile.rootResourcePath, opts, resources })
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
+}

@@ -299,3 +299,8 @@ Server: `worker/src/api/routes/sharing.ts` (invites, members, leave, transfer-ow
   adds `cloudleafCreateAccount` from `cloudleafInviteExtras()`).
 - Link sharing stays off without a frontend patch: the editor page no longer lists `link-sharing` in
   `ol-capabilities` (worker/src/pages/index.ts), so `LinkSharing` renders nothing.
+- Instant PDF on open: `features/pdf-preview/util/compiler.ts` (`compile()`), for the compile-on-load only,
+  first calls `POST /project/:id/compile/last` with the same body. A stored successful build is shown at once
+  (served from R2, no compile container start); if the project is unchanged since (`fresh`), no compile runs,
+  otherwise the normal compile follows with the old PDF still visible. The Worker also replays an unchanged
+  project's last build for any `auto_compile=true` request (worker/src/compiler/routes.ts).

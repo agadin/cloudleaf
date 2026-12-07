@@ -13,7 +13,7 @@ with SyncTeX enabled (click from PDF to source and back). Compiles are increment
 
 | Deployment | Compile container behaviour |
 |---|---|
-| **Cloudflare** | One container (1 vCPU / 3 GiB) that starts on demand and sleeps after the idle timeout (Settings → Compiler, default 5 minutes via `COMPILER_IDLE_MS`). Billed only while awake. Opening a project starts warming it; a compile that arrives while it is asleep waits for it to start. PDFs are stored in R2. |
+| **Cloudflare** | One container (1 vCPU / 3 GiB) that starts on demand and sleeps after the idle timeout (Settings → Compiler, default 5 minutes via `COMPILER_IDLE_MS`). Billed only while awake. A compile that arrives while it is asleep waits for it to start. The last PDF is stored in R2 and shown straight away when a project is opened; if nothing changed since, no compile runs at all. |
 | **Docker self-host** | The `compiler` compose service, always running, on an internal network with no internet access. The idle timeout setting has no effect. |
 | **Mac app** | Engine chosen in Settings → Compiler: **Auto** (native TeX Live if installed, else Docker if running; never the cloud), **Native** TeX Live 2025, **Docker** (the production compile image, started on demand), or **Cloud** (manual only: syncs to your server and compiles there). |
 

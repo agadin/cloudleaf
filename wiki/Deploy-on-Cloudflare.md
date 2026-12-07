@@ -93,6 +93,10 @@ New configuration keys appear in `wrangler.example.jsonc`. Copy them into your `
 `node scripts/setup.mjs --force`, which re-renders it from the template and keeps your resources and secrets
 (check the Access vars afterwards).
 
+The compile Durable Object keeps running the previous version while its container is awake: changes to
+compiling take effect once the container has slept (the idle timeout in Settings → Compiler, default 5
+minutes, after the last compile). Until then the editor simply compiles as before.
+
 If your deployment opted in to the Microsoft core fonts, keep `"image_vars": { "INCLUDE_MS_FONTS": "1" }` in
 your own `wrangler.jsonc`, or the next deploy switches back to Liberation. See
 [Compiling and fonts](Compiling-and-fonts).

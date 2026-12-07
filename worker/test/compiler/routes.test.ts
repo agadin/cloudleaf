@@ -4,7 +4,7 @@ import type { AppEnv, Env, ProjectEntity } from '../../src/contracts'
 import { R2Keys } from '../../src/contracts'
 import { compileApp, parseRange, setCompileDeps, type CompilerStub } from '../../src/compiler/routes'
 import type { ClsiCompileRequest } from '../../src/compiler/clsi'
-import type { CompileResult, LastBuild } from '../../src/compiler/core'
+import type { CompileOptions, CompileResult, LastBuild } from '../../src/compiler/core'
 import { verifyPath } from '../../src/lib/sign'
 import { MemBucket } from './mocks'
 
@@ -32,8 +32,17 @@ class FakeStub implements CompilerStub {
   last: LastBuild | undefined
   outputs = new Map<string, Response>()
   fetched: Request[] = []
-  async compile(_pid: string, req: ClsiCompileRequest): Promise<CompileResult> {
+  fp: string | undefined
+  async cachedBuild(_pid: string, fingerprint: string) {
+    if (!this.fp) return null
+    return {
+      fresh: fingerprint === this.fp,
+      response: { status: 'success', outputFiles: [{ path: 'output.pdf', url: `/project/${PID}/build/${BUILD}/output/output.pdf`, type: 'pdf', build: BUILD }], compileGroup: 'standard', outputUrlPrefix: '', buildId: BUILD },
+    }
+  }
+  async compile(_pid: string, req: ClsiCompileRequest, opts?: CompileOptions): Promise<CompileResult> {
     this.compiled.push(req)
+    this.fp = opts?.fingerprint
     return {
       httpStatus: 200,
       meta: { fresh: true, syncType: 'full', retried: false, auxRestored: 0 },
@@ -87,6 +96,63 @@ function setup(opts: { compiler?: string; rootDocId?: string | null; entities?: 
 }
 
 afterEach(() => setCompileDeps())
+
+describe('reusing the last PDF of an unchanged project', () => {
+  const body = JSON.stringify({ rootDoc_id: MAIN, draft: false, check: 'silent', stopOnFirstError: false, editorId: 'e1' })
+  const post = (req: (p: string, i?: RequestInit) => Response | Promise<Response>, path: string, b = body) =>
+    req(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: b })
+
+  it('automatic compiles of an unchanged project replay the last build without compiling; manual ones always compile', async () => {
+    const { stub, req } = setup()
+    await post(req, `/project/${PID}/compile?auto_compile=true`)
+    expect(stub.compiled).toHaveLength(1)
+    // same content, other editor session: replayed
+    const again = (await (await post(req, `/project/${PID}/compile?auto_compile=true`, body.replace('e1', 'e2'))).json()) as Record<string, unknown>
+    expect(stub.compiled).toHaveLength(1)
+    expect(again).toMatchObject({ status: 'success', fromCache: true })
+    expect(again).not.toHaveProperty('buildId')
+    // manual "Recompile": runs TeX
+    await post(req, `/project/${PID}/compile`)
+    expect(stub.compiled).toHaveLength(2)
+  })
+
+  it('compiles again once a doc changes, or when options (draft) change', async () => {
+    const { stub, req } = setup()
+    await post(req, `/project/${PID}/compile?auto_compile=true`)
+    const saved = docs[CHAP].lines
+    docs[CHAP].lines = ['Hi there']
+    try {
+      await post(req, `/project/${PID}/compile?auto_compile=true`)
+      expect(stub.compiled).toHaveLength(2)
+    } finally {
+      docs[CHAP].lines = saved
+    }
+    await post(req, `/project/${PID}/compile?auto_compile=true`, body.replace('"draft":false', '"draft":true'))
+    expect(stub.compiled).toHaveLength(3)
+  })
+
+  it('POST /compile/last: none before any build, fresh while unchanged, stale (still shown) after an edit', async () => {
+    const { stub, req } = setup()
+    expect(await (await post(req, `/project/${PID}/compile/last`)).json()).toEqual({ status: 'none' })
+    await post(req, `/project/${PID}/compile`)
+    const fresh = (await (await post(req, `/project/${PID}/compile/last`)).json()) as { status: string; fresh: boolean; response: Record<string, unknown> }
+    expect(fresh).toMatchObject({ status: 'ok', fresh: true, response: { status: 'success', fromCache: true } })
+    expect(fresh.response).not.toHaveProperty('buildId')
+    const saved = docs[MAIN].lines
+    docs[MAIN].lines = [...saved, '% edited']
+    try {
+      expect(await (await post(req, `/project/${PID}/compile/last`)).json()).toMatchObject({ status: 'ok', fresh: false })
+    } finally {
+      docs[MAIN].lines = saved
+    }
+    expect(stub.compiled).toHaveLength(1)
+  })
+
+  it('404s /compile/last for projects the user cannot access', async () => {
+    const { req } = setup({ allowed: false })
+    expect((await post(req, `/project/${PID}/compile/last`)).status).toBe(404)
+  })
+})
 
 describe('POST /project/:id/compile', () => {
   it('builds a full clsi request (docs inline, binaries as signed hash-in-path URLs) and returns the frontend shape', async () => {
